@@ -61,9 +61,9 @@ The owner keeps product notes in an Obsidian vault. The vault is the source for
 
 | Read | Path (relative to `$HOME`) |
 |---|---|
-| Intent, scope, current state | `Documents/Obsidian/kernel.v02/06 - Projects/103_OMNILIB-PLUGIN/Description.md` |
-| Owner's ideas and open questions | `Documents/Obsidian/kernel.v02/06 - Projects/103_OMNILIB-PLUGIN/Ideas.md` |
-| Work log | `Documents/Obsidian/kernel.v02/06 - Projects/103_OMNILIB-PLUGIN/Sessions.md` |
+| Intent, scope, current state | `Documents/Obsidian/kernel.v02/06 - Projects/201_BABYLON-PLUGIN/Description.md` |
+| Owner's ideas and open questions | `Documents/Obsidian/kernel.v02/06 - Projects/201_BABYLON-PLUGIN/Ideas.md` |
+| Work log | `Documents/Obsidian/kernel.v02/06 - Projects/201_BABYLON-PLUGIN/Sessions.md` |
 
 - At the start of a session read `Description.md` and the last two entries of
   `Sessions.md`.
