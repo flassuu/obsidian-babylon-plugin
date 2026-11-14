@@ -52,7 +52,8 @@ docs/            specification, roadmap, changelog, API notes
 
 `docs/` is the only place for explanations: `SPECIFICATION.md`, `ROADMAP.md`,
 `CHANGELOG.md`, `api/anilist.md`, `TEMPLATE.md`, `BUGLOG.md`. When behaviour
-changes, update the file that owns it in the same commit.
+changes, update the file that owns it in the same commit. The old
+`.opencode/AGENTS.md` is archived under `docs/archive/` and is not an instruction.
 
 ## Vault context
 
@@ -61,9 +62,9 @@ The owner keeps product notes in an Obsidian vault. The vault is the source for
 
 | Read | Path (relative to `$HOME`) |
 |---|---|
-| Intent, scope, current state | `Documents/Obsidian/kernel.v02/06 - Projects/201_BABYLON-PLUGIN/Description.md` |
-| Owner's ideas and open questions | `Documents/Obsidian/kernel.v02/06 - Projects/201_BABYLON-PLUGIN/Ideas.md` |
-| Work log | `Documents/Obsidian/kernel.v02/06 - Projects/201_BABYLON-PLUGIN/Sessions.md` |
+| Intent, scope, current state | `Documents/Obsidian/kernel.v02/06 - Projects/203_BABYLON-PLUGIN/Description.md` |
+| Owner's ideas and open questions | `Documents/Obsidian/kernel.v02/06 - Projects/203_BABYLON-PLUGIN/Ideas.md` |
+| Work log | `Documents/Obsidian/kernel.v02/06 - Projects/203_BABYLON-PLUGIN/Sessions.md` |
 
 - At the start of a session read `Description.md` and the last two entries of
   `Sessions.md`.
