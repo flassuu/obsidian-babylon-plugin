@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-babylon-plugin",
-	"version": "0.1.0",
+	"version": "1.0.0",
 	"description": "Universal media library plugin for Obsidian — track games, anime, books, movies, series with metadata from external APIs and bidirectional sync.",
 	"main": "main.js",
 	"type": "module",
