@@ -8,7 +8,7 @@
 //   npm run deploy -- --vault <path>   # or point at a specific vault
 //   BABYLON_VAULT=<path> npm run deploy
 
-import { cpSync, existsSync, readdirSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync, realpathSync } from 'node:fs';
 import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -72,7 +72,13 @@ function chooseTarget() {
 	if (explicit) {
 		const idx = process.argv.indexOf(explicit);
 		const val = process.argv[idx + 1];
-		if (val) return join(expand(val), 'babylon');
+		if (!val) {
+			console.error(`missing value for ${explicit}`);
+			process.exit(1);
+		}
+		// --vault points at the vault root; --plugin-folder at the plugin folder itself
+		const base = expand(val);
+		return explicit === '--plugin-folder' ? base : join(base, '.obsidian', 'plugins', 'babylon');
 	}
 	if (process.env.BABYLON_VAULT) return join(expand(process.env.BABYLON_VAULT), '.obsidian', 'plugins', 'babylon');
 	return null;
@@ -81,8 +87,14 @@ function chooseTarget() {
 // if BABYLON_PLUGIN_FOLDER points straight at the plugin folder, use it
 if (process.env.BABYLON_PLUGIN_FOLDER) {
 	const dest = expand(process.env.BABYLON_PLUGIN_FOLDER);
+	if (!existsSync(dest)) {
+		console.error(`plugin folder not found: ${dest}`);
+		process.exit(1);
+	}
 	const arts = existingArtifacts();
-	for (const f of arts) cpSync(join(ROOT, f), join(dest, f), { force: true });
+	if (realpathSync(dest) !== realpathSync(ROOT)) {
+		for (const f of arts) cpSync(join(ROOT, f), join(dest, f), { force: true });
+	}
 	console.log(`deployed to: ${dest}`);
 	for (const f of arts) console.log(`  ${f}`);
 	process.exit(0);
@@ -105,10 +117,30 @@ if (targets.length === 0) {
 	process.exit(1);
 }
 
+let deployed = 0;
 for (const dest of targets) {
 	if (!existsSync(dest)) continue;
 	const arts = existingArtifacts();
-	for (const f of arts) cpSync(join(ROOT, f), join(dest, f), { force: true });
-	console.log(`deployed to: ${dest}`);
+	// a symlinked plugin folder can resolve to this repo: nothing to copy then
+	const same = realpathSync(dest) === realpathSync(ROOT);
+	if (!same) {
+		for (const f of arts) cpSync(join(ROOT, f), join(dest, f), { force: true });
+	}
+	console.log(same ? `already linked to: ${dest}` : `deployed to: ${dest}`);
 	for (const f of arts) console.log(`  ${f}`);
+	deployed++;
+}
+
+if (deployed === 0) {
+	console.error(
+		[
+			'No plugin folder found at the requested location:',
+			...targets.map((t) => `  ${t}`),
+			'',
+			'Copy the built artifacts manually or fix the path:',
+			'  npm run deploy -- --vault /path/to/vault',
+			'  npm run deploy -- --plugin-folder /path/to/vault/.obsidian/plugins/babylon',
+		].join('\n'),
+	);
+	process.exit(1);
 }
