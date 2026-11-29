@@ -33,7 +33,7 @@ class FieldSuggestModal extends FuzzySuggestModal<string> {
 		private onSelect: (key: string) => void,
 	) {
 		super(app);
-		this.setPlaceholder('Choose an API field');
+		this.setPlaceholder(tr('preset-field-pick-placeholder'));
 	}
 
 	getItems(): string[] {
@@ -304,16 +304,18 @@ export class PresetManagerModal extends Modal {
 	private renderListRow(container: HTMLElement, preset: MediaPreset): void {
 		const row = container.createDiv({ cls: 'babylon-preset-settings-row' });
 
-		// leading default checkbox (radio-style): only one default at a time
+		// leading default radio: only one preset can be the default
 		const defInput = row.createEl('input', {
 			cls: 'babylon-preset-default-radio',
-			attr: { type: 'checkbox' },
+			attr: {
+				type: 'radio',
+				name: `babylon-preset-default-${this.mediaType}`,
+				'aria-label': tr('preset-set-default'),
+			},
 		});
 		defInput.checked = preset.isDefault;
-		defInput.setAttribute('title', tr('preset-set-default'));
 		defInput.addEventListener('change', () => {
 			if (defInput.checked) void this.setDefault(preset);
-			else defInput.checked = true;
 		});
 
 		const info = row.createDiv({ cls: 'babylon-preset-settings-info' });
@@ -430,7 +432,7 @@ export class PresetManagerModal extends Modal {
 		// header, but keeps its text input in the control half
 		const nameSetting = new Setting(configBody).setName(tr('preset-name')).setDesc(tr('preset-name-desc'));
 		nameSetting.settingEl.addClass('babylon-preset-name-heading');
-		nameSetting.descEl.createDiv({ cls: 'babylon-preset-name-error hidden' });
+		nameSetting.descEl.createDiv({ cls: 'babylon-preset-name-error babylon-hidden' });
 		let nameInput: HTMLInputElement | null = null;
 		nameSetting.addText((text) => {
 			text.setValue(state.preset.name);
@@ -484,13 +486,9 @@ export class PresetManagerModal extends Modal {
 		const fieldsList = fieldsFrame.createDiv({ cls: 'babylon-preset-fields-list' });
 		this.renderFields(fieldsList, state, true);
 
-		new Setting(editor)
-			.addButton((b) =>
-				b.setIcon('plus').setTooltip(tr('preset-add-field')).onClick(() => {
-					this.addField();
-					this.renderFields(fieldsList, this.edit!, false);
-				}),
-			)
+		const actions = new Setting(editor);
+		actions.settingEl.addClass('babylon-preset-editor-actions');
+		actions
 			.addButton((b) =>
 				b.setButtonText(tr('preset-save')).setCta().onClick(() => void this.saveEdit()),
 			)
@@ -768,32 +766,6 @@ export class PresetManagerModal extends Modal {
 		}
 	}
 
-	private addField(): void {
-		const state = this.edit;
-		if (!state) return;
-		const newField: PresetField = {
-			id: makeFieldId(),
-			apiKey: '',
-			property: '',
-			type: 'string',
-			order: 0,
-			sync: false,
-		};
-		const fields = [...state.preset.fields].sort((a, b) => a.order - b.order);
-		let insertAt = fields.length;
-		if (this.activeFieldId) {
-			const idx = fields.findIndex((f) => f.id === this.activeFieldId);
-			if (idx !== -1) insertAt = idx + 1;
-		}
-		fields.splice(insertAt, 0, newField);
-		fields.forEach((f, i) => {
-			f.order = i;
-		});
-		state.preset.fields = fields;
-		state.expandedFormat.add(newField.id);
-		this.activeFieldId = newField.id;
-	}
-
 	private removeField(id: string): void {
 		const state = this.edit;
 		if (!state) return;
@@ -1059,7 +1031,7 @@ export class PresetManagerModal extends Modal {
 		addRowBtn.append(tr('preset-format-value-map-add'));
 		addRowBtn.addEventListener('click', () => {
 			state.vmaps.get(field.id)!.push({ from: '', to: '' });
-			this.renderEditor();
+			this.rerenderFields(state);
 		});
 
 		const dateSetting = new Setting(sub).setName(tr('preset-format-date'));
@@ -1118,8 +1090,14 @@ export class PresetManagerModal extends Modal {
 		setIcon(removeBtn, 'x');
 		removeBtn.addEventListener('click', () => {
 			rows.splice(idx, 1);
-			this.renderEditor();
+			this.rerenderFields(state);
 		});
+	}
+
+	// re-render only the field list: rows stay in place, scroll and focus survive
+	private rerenderFields(state: EditState): void {
+		const box = this.contentEl.querySelector('.babylon-preset-fields-list');
+		if (box) this.renderFields(box as HTMLElement, state);
 	}
 
 	// create (or overwrite) the preset's .md template in the templates folder

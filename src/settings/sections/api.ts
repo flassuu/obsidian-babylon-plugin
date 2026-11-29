@@ -11,24 +11,11 @@ export function createApiSection(
 		.setDesc(tr('settings-api-key-omdb-desc'))
 		.addText((text) =>
 			text
-				.setPlaceholder('https://omdbapi.com')
+				.setPlaceholder(tr('settings-api-key-omdb-placeholder'))
 				.setValue(plugin.settings.apiKeys.omdb)
 				.onChange(async (value) => {
-					plugin.settings.apiKeys.omdb = value;
+					plugin.settings.apiKeys.omdb = value.trim();
 					plugin.omdbProvider.setApiKey(value);
-					await plugin.saveSettings();
-				}),
-		);
-
-	new Setting(containerEl)
-		.setName(tr('settings-api-key-rawg'))
-		.setDesc(tr('settings-api-key-rawg-desc'))
-		.addText((text) =>
-			text
-				.setPlaceholder('https://rawg.io')
-				.setValue(plugin.settings.apiKeys.rawg)
-				.onChange(async (value) => {
-					plugin.settings.apiKeys.rawg = value;
 					await plugin.saveSettings();
 				}),
 		);

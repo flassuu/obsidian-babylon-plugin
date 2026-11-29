@@ -42,7 +42,7 @@ export class BabylonSettingTab extends PluginSettingTab {
 		});
 
 		const authorP = left.createEl('p', { cls: 'babylon-about-author' });
-		authorP.insertAdjacentText('afterbegin', 'by ');
+		authorP.insertAdjacentText('afterbegin', tr('settings-about-by'));
 		authorP.createEl('a', {
 			href: 'https://github.com/flassuu',
 			text: 'flassuu',

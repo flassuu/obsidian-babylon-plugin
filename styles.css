@@ -58,28 +58,63 @@
 	font-size: 0.9em;
 }
 
-.babylon-type-btn {
-	margin: 0.5em;
-	display: block;
+/* choice buttons in the add-content / source pickers */
+.babylon-modal-desc {
+	margin: 0 0 var(--size-4-3);
+	color: var(--babylon-text-secondary);
+	font-size: var(--font-ui-small);
+	line-height: 1.4;
 }
 
-.babylon-source-btn {
-	margin: 0.5em;
-	display: block;
-}
-
-.babylon-conflict-table {
+.babylon-choice-btn {
+	display: flex;
+	align-items: center;
+	gap: var(--size-2-2);
 	width: 100%;
-	border-collapse: collapse;
+	margin: 0 0 var(--size-2-2);
+	padding: var(--size-4-2) var(--size-4-3);
+	background: var(--babylon-bg-elevated);
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-md);
+	color: var(--babylon-text-primary);
+	font-size: var(--font-ui-medium);
+	font-weight: 500;
+	text-align: left;
+	cursor: pointer;
+	transition: background-color var(--babylon-transition), border-color var(--babylon-transition);
 }
 
-.babylon-conflict-field {
-	font-weight: 600;
-	padding: 4px 8px;
+.babylon-choice-btn:hover {
+	background: var(--babylon-bg-hover);
+	border-color: var(--babylon-border-hover);
 }
 
-.babylon-confirm-buttons,
-.babylon-conflict-buttons {
+.babylon-choice-btn:active {
+	background: var(--babylon-bg-active);
+}
+
+.babylon-choice-btn:focus-visible {
+	box-shadow: 0 0 0 2px var(--babylon-border-focus);
+	outline: none;
+}
+
+.babylon-choice-icon {
+	display: inline-flex;
+	align-items: center;
+	color: var(--babylon-text-secondary);
+	flex-shrink: 0;
+}
+
+.babylon-choice-icon svg {
+	width: 18px;
+	height: 18px;
+}
+
+.babylon-choice-btn:hover .babylon-choice-icon {
+	color: var(--babylon-text-accent);
+}
+
+.babylon-confirm-buttons {
 	display: flex;
 	justify-content: flex-end;
 	gap: 8px;
@@ -118,17 +153,21 @@
 	overflow-y: auto;
 }
 
-.babylon-monospace-input {
-	width: 100%;
-	font-family: var(--font-monospace);
+.babylon-list-entry:focus-visible {
+	outline: none;
+	box-shadow: 0 0 0 2px var(--babylon-border-focus);
+	border-radius: var(--babylon-radius-sm);
 }
 
-.babylon-auth-steps {
+.babylon-list-error {
+	color: var(--babylon-danger);
+	font-size: var(--font-ui-small);
 	margin: 0;
-	padding-left: 1.5em;
 }
-.babylon-auth-steps li {
-	margin-bottom: 0.25em;
+
+/* tags and list rows should never overflow a narrow sidebar */
+.babylon-list-entry {
+	min-width: 0;
 }
 
 .babylon-about-box {
@@ -277,53 +316,6 @@
 	}
 }
 
-/* Template Manager */
-.babylon-tmpl-manager {
-	margin: 12px 0;
-	border: 1px solid var(--babylon-border);
-	border-radius: var(--babylon-radius-md);
-	background: var(--babylon-bg-base);
-	overflow: hidden;
-}
-
-.babylon-tmpl-summary {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 10px 14px;
-	cursor: pointer;
-	font-weight: 700;
-	font-size: 0.95em;
-	color: var(--babylon-text-primary);
-	background: var(--babylon-bg-surface);
-	user-select: none;
-}
-
-.babylon-tmpl-summary:hover {
-	background: var(--babylon-bg-hover);
-}
-
-.babylon-tmpl-body {
-	padding: 12px 14px;
-}
-
-.babylon-tmpl-desc {
-	font-size: 0.85em;
-	color: var(--babylon-text-secondary);
-	margin: 0 0 12px;
-	line-height: 1.5;
-}
-
-.babylon-tmpl-wiki {
-	color: var(--babylon-text-accent);
-	text-decoration: none;
-	font-weight: 500;
-}
-
-.babylon-tmpl-wiki:hover {
-	text-decoration: underline;
-}
-
 /* Field Selector */
 .babylon-field-selector {
 	margin: 0 0 12px;
@@ -409,91 +401,6 @@
 .babylon-field-disabled {
 	opacity: 0.4;
 	pointer-events: none;
-}
-
-/* Custom fields */
-.babylon-custom-fields-section {
-	margin-top: 12px;
-	padding: 10px 12px;
-	border: 1px solid var(--babylon-border);
-	border-radius: var(--babylon-radius-control);
-	background: var(--babylon-bg-base);
-}
-
-.babylon-custom-fields-section h4 {
-	margin: 0 0 4px;
-	font-size: 0.9em;
-	color: var(--babylon-text-primary);
-	font-weight: 600;
-}
-
-.babylon-custom-row {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	margin: 6px 0 8px;
-}
-
-.babylon-custom-desc {
-	font-size: 0.82em;
-	color: var(--babylon-text-secondary);
-	line-height: 1.4;
-	flex: 1;
-}
-
-.babylon-custom-desc a {
-	color: var(--babylon-text-accent);
-	text-decoration: none;
-	margin-left: 4px;
-}
-
-.babylon-custom-desc a:hover {
-	text-decoration: underline;
-}
-
-.babylon-custom-input {
-	flex-shrink: 0;
-	width: 220px;
-	padding: 5px 10px;
-	border: 1px solid var(--babylon-border);
-	border-radius: var(--babylon-radius-sm);
-	background: var(--babylon-bg-base);
-	color: var(--babylon-text-primary);
-	font-size: 0.85em;
-}
-
-.babylon-custom-input:focus {
-	border-color: var(--babylon-accent);
-	box-shadow: 0 0 0 2px var(--babylon-accent-hover);
-}
-
-.babylon-custom-tags {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 4px;
-	margin-bottom: 8px;
-}
-
-.babylon-custom-tag {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	padding: 2px 8px;
-	background: var(--babylon-tag-bg);
-	color: var(--babylon-tag-text);
-	border-radius: var(--babylon-radius-sm);
-	font-size: 0.8em;
-}
-
-.babylon-custom-tag-remove {
-	cursor: pointer;
-	font-size: 1.1em;
-	line-height: 1;
-	color: var(--babylon-text-secondary);
-}
-
-.babylon-custom-tag-remove:hover {
-	color: var(--babylon-text-accent);
 }
 
 /* Sync Review Modal */
@@ -645,191 +552,7 @@
 	margin-top: var(--size-2-2);
 }
 
-/* Field Map Editor */
-.babylon-field-map-search {
-	width: 100%;
-	padding: 8px 10px;
-	margin-bottom: 12px;
-	border: 1px solid var(--babylon-border);
-	border-radius: var(--babylon-radius-control);
-	background: var(--babylon-bg-base);
-	color: var(--babylon-text-primary);
-	font-size: 0.9em;
-	box-sizing: border-box;
-}
-
-.babylon-field-map-search:focus {
-	border-color: var(--babylon-accent);
-	box-shadow: 0 0 0 2px var(--babylon-accent-hover);
-	outline: none;
-}
-
-.babylon-field-map-list {
-	max-height: 420px;
-	overflow-y: auto;
-	border: 1px solid var(--babylon-border);
-	border-radius: var(--babylon-radius-control);
-	margin-bottom: 14px;
-}
-
-.babylon-field-map-category {
-	border-bottom: 1px solid var(--babylon-border);
-}
-
-.babylon-field-map-category:last-child {
-	border-bottom: none;
-}
-
-.babylon-field-map-cat-header {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 8px 12px;
-	background: var(--babylon-bg-surface);
-	font-weight: 600;
-	font-size: 0.9em;
-	user-select: none;
-}
-
-.babylon-field-map-cat-header input[type="checkbox"] {
-	margin: 0;
-	cursor: pointer;
-}
-
-.babylon-field-map-cat-icon {
-	display: inline-flex;
-	align-items: center;
-	color: var(--babylon-text-secondary);
-}
-
-.babylon-field-map-cat-label {
-	flex: 1;
-	color: var(--babylon-text-primary);
-}
-
-.babylon-field-map-cat-count {
-	font-size: 0.8em;
-	color: var(--babylon-text-secondary);
-	font-weight: 400;
-}
-
-.babylon-field-map-cat-body {
-	padding: 2px 0;
-}
-
-.babylon-field-map-row {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 5px 12px;
-	min-height: 32px;
-}
-
-.babylon-field-map-row:hover {
-	background: var(--babylon-bg-hover);
-}
-
-.babylon-field-map-row.babylon-field-map-row-disabled {
-	opacity: 0.45;
-}
-
-.babylon-field-map-row input[type="checkbox"] {
-	margin: 0;
-	cursor: pointer;
-	flex-shrink: 0;
-}
-
-.babylon-field-map-info {
-	flex: 1;
-	display: flex;
-	flex-direction: column;
-	gap: 1px;
-	min-width: 0;
-}
-
-.babylon-field-map-label {
-	font-size: 0.85em;
-	font-weight: 500;
-	color: var(--babylon-text-primary);
-	line-height: 1.3;
-}
-
-.babylon-field-map-key {
-	font-size: 0.75em;
-	font-family: var(--font-monospace);
-	color: var(--babylon-text-secondary);
-}
-
-.babylon-field-map-prop {
-	flex-shrink: 0;
-	width: 180px;
-	padding: 4px 8px;
-	border: 1px solid var(--babylon-border);
-	border-radius: var(--babylon-radius-sm);
-	background: var(--babylon-bg-base);
-	color: var(--babylon-text-primary);
-	font-size: 0.85em;
-	font-family: var(--font-monospace);
-}
-
-.babylon-field-map-prop:focus {
-	border-color: var(--babylon-accent);
-	box-shadow: 0 0 0 2px var(--babylon-accent-hover);
-}
-
-.babylon-field-map-prop:disabled {
-	opacity: 0.5;
-	background: var(--babylon-bg-surface);
-}
-
-.babylon-field-map-move {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	flex-shrink: 0;
-}
-
-.babylon-field-map-move-btn {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 18px;
-	height: 14px;
-	padding: 0;
-	border: none;
-	background: transparent;
-	color: var(--babylon-text-secondary);
-	cursor: pointer;
-	border-radius: var(--babylon-radius-sm);
-}
-
-.babylon-field-map-move-btn:hover {
-	background: var(--babylon-bg-hover);
-	color: var(--babylon-text-primary);
-}
-
-.babylon-field-map-empty {
-	text-align: center;
-	padding: 24px;
-	color: var(--babylon-text-secondary);
-	font-size: 0.9em;
-}
-
-.babylon-field-map-actions {
-	display: flex;
-	justify-content: flex-end;
-	gap: 8px;
-}
-
-
-
 /* ── Preset System ─────────────────────────────────────────── */
-
-/* editor modal */
-
-.babylon-preset-header {
-	margin-bottom: var(--size-4-3);
-}
 
 .babylon-preset-list {
 	display: flex;
@@ -846,6 +569,78 @@
 	border: 1px solid var(--babylon-border);
 	border-radius: var(--babylon-radius-sm);
 	padding: var(--size-4-3);
+}
+
+/* formatting controls stack vertically and lose the native row dividers */
+.babylon-preset-format-grid {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-2-2);
+}
+
+.babylon-preset-format-grid .setting-item {
+	border: none;
+	padding: var(--size-2-2) 0;
+	align-items: flex-start;
+}
+
+.babylon-preset-format-grid .setting-item-name {
+	font-size: var(--font-ui-small);
+	font-weight: 500;
+}
+
+/* value-map editor */
+.babylon-preset-vmap {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-2-2);
+	min-width: 0;
+}
+
+.babylon-preset-vmap-add {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--size-2-1);
+	align-self: flex-start;
+	padding: 2px 8px;
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-sm);
+	background: transparent;
+	color: var(--babylon-text-secondary);
+	font-size: 0.8em;
+	cursor: pointer;
+}
+
+.babylon-preset-vmap-add:hover {
+	color: var(--babylon-text-primary);
+	border-color: var(--babylon-border-hover);
+	background: var(--babylon-bg-hover);
+}
+
+.babylon-preset-vmap-add svg,
+.babylon-preset-vmap-remove svg {
+	width: 12px;
+	height: 12px;
+}
+
+.babylon-preset-vmap-remove {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	padding: 0;
+	border: none;
+	background: transparent;
+	color: var(--babylon-text-secondary);
+	cursor: pointer;
+	border-radius: var(--babylon-radius-sm);
+	flex-shrink: 0;
+}
+
+.babylon-preset-vmap-remove:hover {
+	background: var(--babylon-bg-hover);
+	color: var(--babylon-danger);
 }
 
 .babylon-preset-vmap-row {
@@ -887,17 +682,6 @@
 	border-radius: var(--babylon-radius-md);
 }
 
-/* shared "field" label above grouped inputs in the format block */
-.babylon-preset-label {
-	display: block;
-	font-size: 0.75em;
-	font-weight: 600;
-	letter-spacing: 0.02em;
-	text-transform: uppercase;
-	color: var(--babylon-text-secondary);
-	margin-bottom: var(--size-2-2);
-}
-
 /* settings list of presets */
 
 .babylon-preset-settings-list {
@@ -905,12 +689,6 @@
 	flex-direction: column;
 	gap: var(--size-2-3);
 	margin: var(--size-4-3) 0;
-}
-
-.babylon-preset-settings-list {
-	display: flex;
-	flex-direction: column;
-	gap: var(--size-2-2);
 }
 
 /* shared grid for the preset-list header and each row: default | name | actions */
@@ -942,6 +720,14 @@
 	text-align: right;
 }
 
+.babylon-preset-table-th-default {
+	text-align: center;
+}
+
+.babylon-preset-table-th-name {
+	text-align: left;
+}
+
 .babylon-preset-settings-row {
 	background-color: var(--babylon-bg-elevated);
 	border: 1px solid var(--babylon-border);
@@ -952,6 +738,7 @@
 
 .babylon-preset-settings-row > .babylon-preset-default-radio {
 	grid-column: 1;
+	justify-self: center;
 }
 
 .babylon-preset-settings-row > .babylon-preset-settings-info {
@@ -980,17 +767,6 @@
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-}
-
-.babylon-preset-settings-badge {
-	font-size: 0.72em;
-	font-weight: 600;
-	letter-spacing: 0.02em;
-	text-transform: uppercase;
-	background: var(--babylon-accent);
-	color: var(--babylon-text-on-accent);
-	border-radius: var(--babylon-radius-pill);
-	padding: 1px 9px;
 }
 
 .babylon-preset-settings-count {
@@ -1135,6 +911,15 @@
 	max-width: 260px;
 }
 
+/* right-side header controls never wrap or shrink the title */
+.babylon-collapsible-controls {
+	display: flex;
+	align-items: center;
+	gap: var(--size-2-2);
+	flex-shrink: 0;
+	margin-left: var(--size-4-2);
+}
+
 /* keep the token input usable next to the info icon and authorize button */
 .babylon-collapsible .setting-item-control .text-input {
 	min-width: 220px;
@@ -1204,32 +989,20 @@
 	gap: var(--size-4-3);
 }
 
-.babylon-preset-manager-header {
-	margin-bottom: var(--size-2-1);
-}
-
-.babylon-preset-manager-title {
-	font-size: 1.15em;
-	font-weight: 700;
-}
-
-.babylon-preset-manager-sub {
-	margin-top: var(--size-2-1);
-	font-size: var(--font-ui-smaller);
-	color: var(--babylon-text-secondary);
-	line-height: 1.4;
-}
-
-.babylon-preset-empty {
-	padding: var(--size-4-2);
-	font-size: var(--font-ui-smaller);
-	color: var(--babylon-text-secondary);
-}
-
 .babylon-preset-editor {
 	display: flex;
 	flex-direction: column;
 	gap: var(--size-4-3);
+}
+
+/* save / cancel row at the bottom of the editor */
+.babylon-preset-editor-actions {
+	border-top: 1px solid var(--babylon-border);
+	padding-top: var(--size-4-2);
+}
+
+.babylon-preset-editor-actions .setting-item-control {
+	margin-left: auto;
 }
 
 /* name + template fields share the native settings-group box styling,
@@ -1278,6 +1051,12 @@
 	font-size: 0.85em;
 	line-height: 1.4;
 	color: var(--babylon-text-secondary);
+}
+
+/* preset name field: wide enough to type, never overflows the modal */
+.babylon-preset-name-input {
+	width: 220px;
+	max-width: 100%;
 }
 
 /* create-template button: proper bordered button to the left of the field */
@@ -1767,4 +1546,102 @@
 	text-transform: uppercase;
 	letter-spacing: 0.02em;
 }
+
+/* ── Narrow panes and mobile ────────────────────────────────── */
+
+/* the preset field table stacks instead of squeezing six columns */
+@media (max-width: 640px) {
+	.babylon-preset-th {
+		display: none;
+	}
+
+	.babylon-preset-row {
+		grid-template-columns: 28px minmax(0, 1fr) auto;
+		grid-template-areas:
+			'move property actions'
+			'. apikey apikey'
+			'. type sync';
+		row-gap: var(--size-2-2);
+	}
+
+	.babylon-preset-move {
+		grid-area: move;
+	}
+	.babylon-preset-property {
+		grid-area: property;
+	}
+	.babylon-preset-apikey-box {
+		grid-area: apikey;
+	}
+	.babylon-preset-type {
+		grid-area: type;
+	}
+	.babylon-preset-sync {
+		grid-area: sync;
+		justify-content: flex-start;
+		padding-left: var(--size-2-1);
+	}
+	.babylon-preset-column-actions {
+		grid-area: actions;
+	}
+	.babylon-preset-format {
+		grid-column: 1 / -1;
+	}
+
+	.babylon-preset-vmap-row {
+		flex-wrap: wrap;
+	}
+	.babylon-preset-vmap-row input {
+		width: auto;
+		flex: 1 1 100px;
+		min-width: 0;
+	}
+
+	.babylon-preset-num-input {
+		width: 80px;
+	}
+}
+
+@media (max-width: 520px) {
+	.babylon-preset-table-th {
+		display: none;
+	}
+
+	.babylon-preset-settings-row {
+		grid-template-columns: auto minmax(0, 1fr);
+		row-gap: var(--size-2-2);
+	}
+
+	.babylon-preset-settings-row > .babylon-preset-settings-btns {
+		grid-column: 1 / -1;
+		justify-content: flex-start;
+		flex-wrap: wrap;
+	}
+}
+
+@media (max-width: 480px) {
+	.babylon-about-box {
+		padding: var(--size-4-3);
+	}
+
+	.babylon-preset-config-box .setting-item {
+		flex-wrap: wrap;
+	}
+	.babylon-preset-config-box .setting-item-control {
+		width: 100%;
+		justify-content: flex-start;
+	}
+	.babylon-preset-name-input {
+		width: 100%;
+	}
+
+	.babylon-preset-format-grid .setting-item {
+		flex-wrap: wrap;
+	}
+	.babylon-preset-format-grid .setting-item-control {
+		width: 100%;
+		justify-content: flex-start;
+	}
+}
+
 

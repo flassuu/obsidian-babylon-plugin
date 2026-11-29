@@ -1,5 +1,6 @@
 import { App, FuzzySuggestModal } from 'obsidian';
 import type { MediaPreset } from '../types';
+import { tr } from '../../i18n';
 
 // lets the user pick which preset to use when creating a note.
 // promise-based: call openAndGet() and await the selection.
@@ -11,7 +12,7 @@ export class PresetPickerModal extends FuzzySuggestModal<MediaPreset> {
 	constructor(app: App, presets: MediaPreset[]) {
 		super(app);
 		this.presets = presets;
-		this.setPlaceholder('Choose a preset for this note');
+		this.setPlaceholder(tr('preset-picker-placeholder'));
 	}
 
 	openAndGet(): Promise<MediaPreset | null> {

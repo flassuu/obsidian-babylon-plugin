@@ -20,9 +20,9 @@ export class AddContentModal extends SuggestModal<SearchResult> {
 		this.mediaType = mediaType;
 		this.setPlaceholder(tr('search-placeholder'));
 		this.setInstructions([
-			{ command: '\u2191\u2193', purpose: 'navigate' },
-			{ command: '\u21b5', purpose: 'select' },
-			{ command: 'esc', purpose: 'dismiss' },
+			{ command: '\u2191\u2193', purpose: tr('ui-navigate') },
+			{ command: '\u21b5', purpose: tr('ui-select') },
+			{ command: 'esc', purpose: tr('ui-dismiss') },
 		]);
 	}
 

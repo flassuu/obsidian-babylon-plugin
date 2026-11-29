@@ -1,4 +1,4 @@
-import { Modal, Notice, Plugin } from 'obsidian';
+import { Modal, Notice, Plugin, setIcon } from 'obsidian';
 import { BabylonSettingTab } from './settings/SettingsTab';
 import { ProviderRegistry } from './providers/registry';
 import { AnilistProvider } from './providers/anilist';
@@ -24,6 +24,14 @@ import {
 	isAdvancedScoreKey,
 } from './presets';
 
+const TYPE_ICONS: Record<MediaType, string> = {
+	anime: 'tv',
+	movie: 'film',
+	series: 'clapperboard',
+	game: 'gamepad-2',
+	book: 'book-open',
+};
+
 class TypePickerModal extends Modal {
 	constructor(
 		app: import('obsidian').App,
@@ -37,12 +45,15 @@ class TypePickerModal extends Modal {
 		const { contentEl } = this;
 		contentEl.addClass('babylon-scope');
 		contentEl.createEl('h2', { text: tr('choose-type') });
+		contentEl.createEl('p', { text: tr('choose-type-desc'), cls: 'babylon-modal-desc' });
 		for (const type of this.types) {
 			const btn = contentEl.createEl('button', {
-				text: tr(type),
-				cls: 'mod-cta babylon-type-btn',
+				cls: 'babylon-choice-btn',
 				attr: { type: 'button' },
 			});
+			const icon = btn.createSpan({ cls: 'babylon-choice-icon' });
+			setIcon(icon, TYPE_ICONS[type] ?? 'file');
+			btn.createSpan({ text: tr(type) });
 			btn.addEventListener('click', () => {
 				this.close();
 				void this.plugin.startSearch(type);
@@ -68,22 +79,27 @@ class SourcePickerModal extends Modal {
 		const { contentEl } = this;
 		contentEl.addClass('babylon-scope');
 		contentEl.createEl('h2', { text: tr('choose-source') });
+		contentEl.createEl('p', { text: tr('choose-source-desc'), cls: 'babylon-modal-desc' });
 
 		const searchBtn = contentEl.createEl('button', {
-			text: tr('search-anilist'),
-			cls: 'mod-cta babylon-source-btn',
+			cls: 'babylon-choice-btn',
 			attr: { type: 'button' },
 		});
+		const searchIcon = searchBtn.createSpan({ cls: 'babylon-choice-icon' });
+		setIcon(searchIcon, 'search');
+		searchBtn.createSpan({ text: tr('search-anilist') });
 		searchBtn.addEventListener('click', () => {
 			this.close();
 			void this.plugin.startSearch(this.type);
 		});
 
 		const listBtn = contentEl.createEl('button', {
-			text: tr('from-my-list'),
-			cls: 'mod-cta babylon-source-btn',
+			cls: 'babylon-choice-btn',
 			attr: { type: 'button' },
 		});
+		const listIcon = listBtn.createSpan({ cls: 'babylon-choice-icon' });
+		setIcon(listIcon, 'list');
+		listBtn.createSpan({ text: tr('from-my-list') });
 		listBtn.addEventListener('click', () => {
 			this.close();
 			void this.plugin.startAddFromList();
@@ -252,7 +268,7 @@ export default class BabylonPlugin extends Plugin {
 			.map(([type]) => type);
 
 		if (enabledTypes.length === 0) {
-			new Notice('No media types enabled. Enable one in settings first.');
+			new Notice(tr('notice-no-media-types'));
 			return;
 		}
 
@@ -277,7 +293,7 @@ export default class BabylonPlugin extends Plugin {
 		try {
 			const details = await provider.fetchDetails(result.sourceId, result.raw);
 			if (!details) {
-				new Notice('Failed to fetch details');
+				new Notice(tr('notice-details-failed'));
 				return;
 			}
 			await this.contentService.createNote(type, details, this.settings);
@@ -290,13 +306,13 @@ export default class BabylonPlugin extends Plugin {
 	async startSearch(type: MediaType): Promise<void> {
 		const mediaSettings = this.settings.media[type];
 		if (!mediaSettings?.provider) {
-			new Notice(`No provider configured for ${type}. Set one in settings.`);
+			new Notice(tr('notice-no-provider', { type: tr(type) }));
 			return;
 		}
 
 		const provider = this.registry.get(mediaSettings.provider);
 		if (!provider) {
-			new Notice(`Provider "${mediaSettings.provider}" not found.`);
+			new Notice(tr('notice-provider-not-found', { provider: mediaSettings.provider }));
 			return;
 		}
 		if (provider.isConfigured && !provider.isConfigured()) {
@@ -313,7 +329,7 @@ export default class BabylonPlugin extends Plugin {
 
 	async startAddFromList(): Promise<void> {
 		if (!this.settings.anilistAuth.accessToken) {
-			new Notice('AniList token not configured in settings.');
+			new Notice(tr('notice-anilist-token-missing'));
 			return;
 		}
 
@@ -360,7 +376,7 @@ export default class BabylonPlugin extends Plugin {
 
 	async runSync(): Promise<void> {
 		if (!this.settings.sync.enabled) {
-			new Notice('Sync is disabled. Enable it in settings first.');
+			new Notice(tr('notice-sync-disabled'));
 			return;
 		}
 
@@ -399,7 +415,7 @@ export default class BabylonPlugin extends Plugin {
 
 	private async runSyncSingle(file: import('obsidian').TFile): Promise<void> {
 		if (!this.settings.sync.enabled) {
-			new Notice('Sync is disabled.');
+			new Notice(tr('notice-sync-disabled'));
 			return;
 		}
 		const sourceId = resolveSourceId(this.app, file);

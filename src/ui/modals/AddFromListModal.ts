@@ -80,7 +80,7 @@ export class AddFromListModal extends Modal {
 		contentEl.addClass('babylon-scope');
 		contentEl.createEl('h2', { text: tr('add-from-list') });
 
-		const loadingEl = contentEl.createEl('p', { text: 'Loading...' });
+		const loadingEl = contentEl.createEl('p', { text: tr('add-from-list-loading') });
 
 		try {
 			const userId = await fetchAnilistUserId(this.token);
@@ -98,7 +98,8 @@ export class AddFromListModal extends Modal {
 			loadingEl.remove();
 			this.renderList(contentEl);
 		} catch (err) {
-			loadingEl.textContent = err instanceof Error ? err.message : 'Failed to load list';
+			loadingEl.addClass('babylon-list-error');
+			loadingEl.textContent = tr('add-from-list-failed');
 			console.error('Babylon: Failed to load AniList', err);
 		}
 	}
@@ -143,12 +144,16 @@ export class AddFromListModal extends Modal {
 			const status = entry.status?.toLowerCase() ?? '';
 			const media = entry.media;
 
-			const card = this.listContainer.createDiv({ cls: 'babylon-list-entry' });
+			const card = this.listContainer.createDiv({
+				cls: 'babylon-list-entry',
+				attr: { role: 'button', tabindex: '0', 'aria-label': title },
+			});
 
 			if (media.coverImage?.large) {
 				card.createEl('img', {
 					attr: {
 						src: media.coverImage.large,
+						alt: title,
 						width: '40',
 						height: '56',
 					},
@@ -170,6 +175,11 @@ export class AddFromListModal extends Modal {
 			}
 
 			card.addEventListener('click', () => {
+				void this.selectEntry(entry);
+			});
+			card.addEventListener('keydown', (event) => {
+				if (event.key !== 'Enter' && event.key !== ' ') return;
+				event.preventDefault();
 				void this.selectEntry(entry);
 			});
 		}

@@ -89,6 +89,7 @@ function createClearIgnoresUI(containerEl: HTMLElement, plugin: BabylonPlugin): 
 		.setDesc(tr('sync-clear-ignores-desc'))
 		.addButton((btn) => {
 			btn.setButtonText(tr('sync-clear-ignores'));
+			btn.setDisabled(Object.keys(plugin.settings.noteIgnoreOverrides ?? {}).length === 0);
 			btn.onClick(() => {
 				const ignored = plugin.settings.noteIgnoreOverrides;
 				if (!ignored || Object.keys(ignored).length === 0) {
@@ -96,6 +97,7 @@ function createClearIgnoresUI(containerEl: HTMLElement, plugin: BabylonPlugin): 
 					return;
 				}
 				plugin.settings.noteIgnoreOverrides = {};
+				btn.setDisabled(true);
 				void plugin.saveSettings().then(() => {
 					new Notice(tr('sync-ignores-cleared'));
 				});
