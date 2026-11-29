@@ -233,7 +233,7 @@ export class PresetManagerModal extends Modal {
 	}
 
 	private editorTitle(name: string): string {
-		const base = tr('preset-manager-title');
+		const base = `${tr('preset-manager-title')} · ${tr(this.mediaType)}`;
 		return name ? `${base}: ${name}` : base;
 	}
 
@@ -268,13 +268,13 @@ export class PresetManagerModal extends Modal {
 	private renderList(): void {
 		this.edit = null;
 		this.contentEl.empty();
-		this.titleEl.setText(tr('preset-manager-title'));
+		this.titleEl.setText(`${tr('preset-manager-title')} · ${tr(this.mediaType)}`);
 		if (this.backEl) this.backEl.addClass('babylon-hidden');
 
 		const wrapper = this.contentEl.createDiv({ cls: 'babylon-preset-manager' });
 
 		new Setting(wrapper)
-			.setName(tr('preset-create'))
+			.setName(tr('preset-section'))
 			.setDesc(tr('preset-create-desc'))
 			.addButton((btn) => {
 				btn.setButtonText(tr('preset-create'));
@@ -778,7 +778,7 @@ export class PresetManagerModal extends Modal {
 		if (box) this.renderFields(box as HTMLElement, state);
 	}
 
-	private moveFieldTo(dragId: string, targetId: string, pos: 'before' | 'after'): void {
+	private moveFieldTo(dragId: string, targetId: string, pos: 'before' | 'after', focusHandle = false): void {
 		const state = this.edit;
 		if (!state) return;
 		if (dragId === targetId) return;
@@ -794,6 +794,12 @@ export class PresetManagerModal extends Modal {
 			f.order = i;
 		});
 		this.reRenderFields();
+		if (focusHandle) {
+			const handle = this.contentEl.querySelector<HTMLElement>(
+				`.babylon-preset-row[data-field-id="${dragId}"] .babylon-preset-drag-handle`,
+			);
+			handle?.focus();
+		}
 	}
 
 	// the drop target row for the cursor: in the upper half the gap is above this row,
@@ -834,6 +840,16 @@ export class PresetManagerModal extends Modal {
 		});
 		handle.addEventListener('mouseup', () => {
 			row.draggable = false;
+		});
+		// keyboard reordering: focus the handle and use the arrow keys
+		handle.addEventListener('keydown', (event) => {
+			if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+			event.preventDefault();
+			const fields = [...state.preset.fields].sort((a, b) => a.order - b.order);
+			const index = fields.findIndex((f) => f.id === field.id);
+			const target = fields[index + (event.key === 'ArrowUp' ? -1 : 1)];
+			if (!target) return;
+			this.moveFieldTo(field.id, target.id, event.key === 'ArrowUp' ? 'before' : 'after', true);
 		});
 
 		row.addEventListener('dragstart', (e) => {

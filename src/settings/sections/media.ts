@@ -5,6 +5,7 @@ import type { MediaType, ProviderId } from '../../types';
 import { createAnimeSection } from './anilist';
 import { addFolderPicker } from '../ui/FolderPicker';
 import { createCollapsible, createObsidianToggle } from '../ui/CollapsibleSection';
+import { PresetManagerModal } from '../../presets/ui/PresetManagerModal';
 
 const MEDIA_TYPES: { key: MediaType; labelKey: string }[] = [
 	{ key: 'anime', labelKey: 'settings-media-anime' },
@@ -88,6 +89,24 @@ function createBasicSettings(
 					await plugin.saveSettings();
 				}),
 		);
+
+	// presets for every media type that has a provider (and therefore fields)
+	if (plugin.registry.forTypeAll(key).length === 0) return;
+	const presets = createCollapsible(section, {
+		title: tr('preset-section'),
+		desc: tr('preset-section-desc'),
+		key: `media-presets-${key}`,
+		level: 3,
+		defaultOpen: false,
+	});
+	new Setting(presets.body)
+		.setName(tr('preset-manager-title'))
+		.setDesc(tr('preset-manager-desc'))
+		.addButton((btn) => {
+			btn.setButtonText(tr('preset-manager-title'));
+			btn.setCta();
+			btn.onClick(() => new PresetManagerModal(plugin, key).open());
+		});
 }
 
 export function createMediaSection(
