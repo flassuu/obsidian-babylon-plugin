@@ -23,10 +23,17 @@ export interface SyncSettings {
 	syncOnStartup: boolean;
 }
 
+// game-specific enrichment switches (RAWG is the primary source)
+export interface GamesSettings {
+	// pull completion times from HowLongToBeat during note creation
+	hltbEnabled: boolean;
+}
+
 export interface BabylonSettings {
 	language: SupportedLocale;
 	dateFormat: string;
 	templateFolder: string;
+	openFormOnCreate: boolean;
 	apiKeys: {
 		omdb: string;
 		rawg: string;
@@ -35,8 +42,11 @@ export interface BabylonSettings {
 	};
 	anilistAuth: AnilistAuthSettings;
 	sync: SyncSettings;
+	games: GamesSettings;
 	noteIgnoreOverrides: Record<string, string[]>;
 	media: Partial<Record<MediaType, MediaTypeSettings>>;
+	// shown once, before the first custom-field sync
+	customFieldsNoticeShown?: boolean;
 }
 
 export interface SearchResult {
@@ -59,6 +69,9 @@ export interface ListSyncAdapter {
 	isConfigured(settings: BabylonSettings): boolean;
 	fetchAll(app: App, settings: BabylonSettings): Promise<RemoteDataMap>;
 	fetchSingle(app: App, settings: BabylonSettings, sourceId: string): Promise<RemoteDataMap>;
+	// the provider stores free text the sync engine can use to carry custom
+	// (non-API) fields inside the list entry notes (AniList today)
+	notesFields?: boolean;
 }
 
 // optional provider capability: write a tracked entry back. Two-way sync is
