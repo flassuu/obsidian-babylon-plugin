@@ -25,10 +25,16 @@
 	--babylon-accent-hover: var(--interactive-accent-hover);
 	--babylon-danger: var(--color-red);
 
+	/* Tags */
+	--babylon-tag-bg: var(--tag-background);
+	--babylon-tag-text: var(--tag-color);
+
 	/* Geometry and motion */
 	--babylon-radius-sm: var(--radius-s);
 	--babylon-radius-md: var(--radius-m);
 	--babylon-radius-lg: var(--radius-l);
+	--babylon-radius-control: 6px;
+	--babylon-radius-pill: 999px;
 	--babylon-transition: 160ms cubic-bezier(0.2, 0, 0, 1);
 }
 
@@ -48,7 +54,7 @@
 }
 
 .babylon-search-meta {
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 	font-size: 0.9em;
 }
 
@@ -87,16 +93,16 @@
 	gap: 10px;
 	padding: 8px;
 	cursor: pointer;
-	border-bottom: 1px solid var(--background-modifier-border);
+	border-bottom: 1px solid var(--babylon-border);
 }
 
 .babylon-list-entry:hover {
-	background-color: var(--background-modifier-hover);
+	background-color: var(--babylon-bg-hover);
 }
 
 .babylon-list-entry img {
 	object-fit: cover;
-	border-radius: 4px;
+	border-radius: var(--babylon-radius-sm);
 	width: 40px;
 	height: 56px;
 }
@@ -114,7 +120,7 @@
 
 .babylon-monospace-input {
 	width: 100%;
-	font-family: monospace;
+	font-family: var(--font-monospace);
 }
 
 .babylon-auth-steps {
@@ -258,12 +264,25 @@
 	height: 18px;
 }
 
+/* narrow settings pane: stack the two columns instead of squeezing them */
+@media (max-width: 600px) {
+	.babylon-about-box {
+		flex-direction: column;
+		align-items: stretch;
+		gap: var(--size-4-4);
+	}
+	.babylon-about-right {
+		grid-template-columns: 1fr;
+		min-width: 0;
+	}
+}
+
 /* Template Manager */
 .babylon-tmpl-manager {
 	margin: 12px 0;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 8px;
-	background: var(--background-primary);
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-md);
+	background: var(--babylon-bg-base);
 	overflow: hidden;
 }
 
@@ -275,13 +294,13 @@
 	cursor: pointer;
 	font-weight: 700;
 	font-size: 0.95em;
-	color: var(--text-normal);
-	background: var(--background-secondary);
+	color: var(--babylon-text-primary);
+	background: var(--babylon-bg-surface);
 	user-select: none;
 }
 
 .babylon-tmpl-summary:hover {
-	background: var(--background-modifier-hover);
+	background: var(--babylon-bg-hover);
 }
 
 .babylon-tmpl-body {
@@ -290,13 +309,13 @@
 
 .babylon-tmpl-desc {
 	font-size: 0.85em;
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 	margin: 0 0 12px;
 	line-height: 1.5;
 }
 
 .babylon-tmpl-wiki {
-	color: var(--text-accent);
+	color: var(--babylon-text-accent);
 	text-decoration: none;
 	font-weight: 500;
 }
@@ -312,15 +331,16 @@
 
 .babylon-field-selector details {
 	margin-bottom: 4px;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 6px;
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-control);
 	overflow: hidden;
 }
 
 .babylon-field-selector details[open] {
-	background: var(--background-primary);
+	background: var(--babylon-bg-base);
 }
 
+/* <summary> defaults to list-item; this summary is a flex row */
 .babylon-field-summary {
 	display: flex !important;
 	align-items: center;
@@ -329,19 +349,19 @@
 	cursor: pointer;
 	font-weight: 600;
 	font-size: 0.85em;
-	color: var(--text-normal);
-	background: var(--background-secondary);
+	color: var(--babylon-text-primary);
+	background: var(--babylon-bg-surface);
 	user-select: none;
 }
 
 .babylon-field-summary:hover {
-	background: var(--background-modifier-hover);
+	background: var(--babylon-bg-hover);
 }
 
 .babylon-field-cat-icon {
 	display: inline-flex;
 	align-items: center;
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 }
 
 .babylon-cat-select-all {
@@ -369,7 +389,7 @@
 	align-items: center;
 	gap: 6px;
 	padding: 4px 6px;
-	border-radius: 4px;
+	border-radius: var(--babylon-radius-sm);
 	cursor: pointer;
 	font-size: 0.85em;
 	white-space: nowrap;
@@ -378,7 +398,7 @@
 }
 
 .babylon-field-item:hover {
-	background: var(--background-modifier-hover);
+	background: var(--babylon-bg-hover);
 }
 
 .babylon-field-item input[type="checkbox"] {
@@ -395,15 +415,15 @@
 .babylon-custom-fields-section {
 	margin-top: 12px;
 	padding: 10px 12px;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 6px;
-	background: var(--background-primary);
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-control);
+	background: var(--babylon-bg-base);
 }
 
 .babylon-custom-fields-section h4 {
 	margin: 0 0 4px;
 	font-size: 0.9em;
-	color: var(--text-normal);
+	color: var(--babylon-text-primary);
 	font-weight: 600;
 }
 
@@ -416,13 +436,13 @@
 
 .babylon-custom-desc {
 	font-size: 0.82em;
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 	line-height: 1.4;
 	flex: 1;
 }
 
 .babylon-custom-desc a {
-	color: var(--text-accent);
+	color: var(--babylon-text-accent);
 	text-decoration: none;
 	margin-left: 4px;
 }
@@ -435,16 +455,16 @@
 	flex-shrink: 0;
 	width: 220px;
 	padding: 5px 10px;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 4px;
-	background: var(--background-primary);
-	color: var(--text-normal);
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-sm);
+	background: var(--babylon-bg-base);
+	color: var(--babylon-text-primary);
 	font-size: 0.85em;
 }
 
 .babylon-custom-input:focus {
-	border-color: var(--interactive-accent);
-	box-shadow: 0 0 0 2px var(--interactive-accent-hover);
+	border-color: var(--babylon-accent);
+	box-shadow: 0 0 0 2px var(--babylon-accent-hover);
 }
 
 .babylon-custom-tags {
@@ -459,9 +479,9 @@
 	align-items: center;
 	gap: 4px;
 	padding: 2px 8px;
-	background: var(--tag-background);
-	color: var(--tag-color);
-	border-radius: 4px;
+	background: var(--babylon-tag-bg);
+	color: var(--babylon-tag-text);
+	border-radius: var(--babylon-radius-sm);
 	font-size: 0.8em;
 }
 
@@ -469,11 +489,11 @@
 	cursor: pointer;
 	font-size: 1.1em;
 	line-height: 1;
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 }
 
 .babylon-custom-tag-remove:hover {
-	color: var(--text-accent);
+	color: var(--babylon-text-accent);
 }
 
 /* Sync Review Modal */
@@ -630,30 +650,30 @@
 	width: 100%;
 	padding: 8px 10px;
 	margin-bottom: 12px;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 6px;
-	background: var(--background-primary);
-	color: var(--text-normal);
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-control);
+	background: var(--babylon-bg-base);
+	color: var(--babylon-text-primary);
 	font-size: 0.9em;
 	box-sizing: border-box;
 }
 
 .babylon-field-map-search:focus {
-	border-color: var(--interactive-accent);
-	box-shadow: 0 0 0 2px var(--interactive-accent-hover);
+	border-color: var(--babylon-accent);
+	box-shadow: 0 0 0 2px var(--babylon-accent-hover);
 	outline: none;
 }
 
 .babylon-field-map-list {
 	max-height: 420px;
 	overflow-y: auto;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 6px;
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-control);
 	margin-bottom: 14px;
 }
 
 .babylon-field-map-category {
-	border-bottom: 1px solid var(--background-modifier-border);
+	border-bottom: 1px solid var(--babylon-border);
 }
 
 .babylon-field-map-category:last-child {
@@ -665,7 +685,7 @@
 	align-items: center;
 	gap: 8px;
 	padding: 8px 12px;
-	background: var(--background-secondary);
+	background: var(--babylon-bg-surface);
 	font-weight: 600;
 	font-size: 0.9em;
 	user-select: none;
@@ -679,17 +699,17 @@
 .babylon-field-map-cat-icon {
 	display: inline-flex;
 	align-items: center;
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 }
 
 .babylon-field-map-cat-label {
 	flex: 1;
-	color: var(--text-normal);
+	color: var(--babylon-text-primary);
 }
 
 .babylon-field-map-cat-count {
 	font-size: 0.8em;
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 	font-weight: 400;
 }
 
@@ -706,7 +726,7 @@
 }
 
 .babylon-field-map-row:hover {
-	background: var(--background-modifier-hover);
+	background: var(--babylon-bg-hover);
 }
 
 .babylon-field-map-row.babylon-field-map-row-disabled {
@@ -730,36 +750,36 @@
 .babylon-field-map-label {
 	font-size: 0.85em;
 	font-weight: 500;
-	color: var(--text-normal);
+	color: var(--babylon-text-primary);
 	line-height: 1.3;
 }
 
 .babylon-field-map-key {
 	font-size: 0.75em;
 	font-family: var(--font-monospace);
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 }
 
 .babylon-field-map-prop {
 	flex-shrink: 0;
 	width: 180px;
 	padding: 4px 8px;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 4px;
-	background: var(--background-primary);
-	color: var(--text-normal);
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-sm);
+	background: var(--babylon-bg-base);
+	color: var(--babylon-text-primary);
 	font-size: 0.85em;
 	font-family: var(--font-monospace);
 }
 
 .babylon-field-map-prop:focus {
-	border-color: var(--interactive-accent);
-	box-shadow: 0 0 0 2px var(--interactive-accent-hover);
+	border-color: var(--babylon-accent);
+	box-shadow: 0 0 0 2px var(--babylon-accent-hover);
 }
 
 .babylon-field-map-prop:disabled {
 	opacity: 0.5;
-	background: var(--background-secondary);
+	background: var(--babylon-bg-surface);
 }
 
 .babylon-field-map-move {
@@ -778,20 +798,20 @@
 	padding: 0;
 	border: none;
 	background: transparent;
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 	cursor: pointer;
-	border-radius: 3px;
+	border-radius: var(--babylon-radius-sm);
 }
 
 .babylon-field-map-move-btn:hover {
-	background: var(--background-modifier-hover);
-	color: var(--text-normal);
+	background: var(--babylon-bg-hover);
+	color: var(--babylon-text-primary);
 }
 
 .babylon-field-map-empty {
 	text-align: center;
 	padding: 24px;
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 	font-size: 0.9em;
 }
 
@@ -822,9 +842,9 @@
 	width: 100%;
 	flex-basis: 100%;
 	margin-top: var(--size-4-2);
-	background: var(--background-secondary);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: var(--radius-s);
+	background: var(--babylon-bg-surface);
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-sm);
 	padding: var(--size-4-3);
 }
 
@@ -838,11 +858,11 @@
 .babylon-preset-vmap-row input {
 	width: 120px;
 	height: var(--input-height);
-	border-radius: var(--radius-s);
+	border-radius: var(--babylon-radius-sm);
 }
 
 .babylon-preset-vmap-arrow {
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 }
 
 .babylon-preset-num {
@@ -855,16 +875,16 @@
 .babylon-preset-num-input {
 	width: 120px;
 	height: var(--input-height);
-	border-radius: var(--radius-s);
+	border-radius: var(--babylon-radius-sm);
 }
 
 .babylon-preset-empty {
 	text-align: center;
 	padding: var(--size-4-4);
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 	font-size: 0.9em;
-	border: 1px dashed var(--background-modifier-border);
-	border-radius: var(--radius-m);
+	border: 1px dashed var(--babylon-border);
+	border-radius: var(--babylon-radius-md);
 }
 
 /* shared "field" label above grouped inputs in the format block */
@@ -874,7 +894,7 @@
 	font-weight: 600;
 	letter-spacing: 0.02em;
 	text-transform: uppercase;
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 	margin-bottom: var(--size-2-2);
 }
 
@@ -907,7 +927,7 @@
 	font-weight: 600;
 	text-transform: uppercase;
 	letter-spacing: 0.03em;
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 	padding: 0 var(--size-4-2);
 	margin-bottom: var(--size-2-1);
 }
@@ -923,11 +943,11 @@
 }
 
 .babylon-preset-settings-row {
-	background-color: var(--background-primary-alt);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: var(--radius-m);
+	background-color: var(--babylon-bg-elevated);
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-md);
 	padding: var(--size-2-3) var(--size-4-2);
-	transition: border-color 0.12s ease;
+	transition: border-color var(--babylon-transition);
 }
 
 .babylon-preset-settings-row > .babylon-preset-default-radio {
@@ -944,7 +964,7 @@
 }
 
 .babylon-preset-settings-row:hover {
-	border-color: var(--background-modifier-border-hover);
+	border-color: var(--babylon-border-hover);
 }
 
 .babylon-preset-settings-info {
@@ -967,15 +987,15 @@
 	font-weight: 600;
 	letter-spacing: 0.02em;
 	text-transform: uppercase;
-	background: var(--interactive-accent);
-	color: var(--text-on-accent);
-	border-radius: 999px;
+	background: var(--babylon-accent);
+	color: var(--babylon-text-on-accent);
+	border-radius: var(--babylon-radius-pill);
 	padding: 1px 9px;
 }
 
 .babylon-preset-settings-count {
 	font-size: 0.85em;
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 }
 
 .babylon-preset-settings-btns {
@@ -1103,7 +1123,7 @@
 	font-weight: 400;
 	font-size: 0.85em;
 	line-height: 1.4;
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 }
 
 .babylon-collapsible-level-1 > .babylon-collapsible-header .setting-item-name {
@@ -1127,7 +1147,7 @@
 	display: inline-block;
 	vertical-align: middle;
 	margin-left: var(--size-4-2);
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 	cursor: help;
 }
 .babylon-tip-icon svg {
@@ -1135,7 +1155,7 @@
 	height: 15px;
 }
 .babylon-tip-icon:hover {
-	color: var(--text-accent);
+	color: var(--babylon-text-accent);
 }
 .babylon-tip-icon::after {
 	content: attr(data-tip);
@@ -1145,11 +1165,11 @@
 	width: max-content;
 	max-width: 260px;
 	padding: var(--size-4-2) var(--size-4-3);
-	background: var(--background-primary);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: var(--radius-m);
+	background: var(--babylon-bg-base);
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-md);
 	box-shadow: var(--shadow-s);
-	color: var(--text-normal);
+	color: var(--babylon-text-primary);
 	font-size: var(--font-ui-small);
 	font-weight: 400;
 	line-height: 1.4;
@@ -1158,7 +1178,7 @@
 	visibility: hidden;
 	pointer-events: none;
 	z-index: 100;
-	transition: opacity 0.12s ease-in-out;
+	transition: opacity var(--babylon-transition);
 }
 .babylon-tip-icon:hover::after {
 	opacity: 1;
@@ -1196,14 +1216,14 @@
 .babylon-preset-manager-sub {
 	margin-top: var(--size-2-1);
 	font-size: var(--font-ui-smaller);
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 	line-height: 1.4;
 }
 
 .babylon-preset-empty {
 	padding: var(--size-4-2);
 	font-size: var(--font-ui-smaller);
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 }
 
 .babylon-preset-editor {
@@ -1219,9 +1239,9 @@
    the fields frame. Pin all three width axes so no native constraint can
    squeeze it -- box-sizing keeps the 1px border inside the width */
 .babylon-preset-config-box {
-	background-color: var(--background-primary-alt);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 8px;
+	background-color: var(--babylon-bg-elevated);
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-md);
 	overflow: hidden;
 	width: 100%;
 	min-width: 100%;
@@ -1257,7 +1277,7 @@
 	font-weight: 400;
 	font-size: 0.85em;
 	line-height: 1.4;
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 }
 
 /* create-template button: proper bordered button to the left of the field */
@@ -1269,12 +1289,12 @@
 	height: var(--input-height);
 	flex-shrink: 0;
 	background: transparent;
-	color: var(--text-muted);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: var(--radius-s);
+	color: var(--babylon-text-secondary);
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-sm);
 	cursor: pointer;
 	padding: 0;
-	transition: color 0.12s ease, background 0.12s ease;
+	transition: color var(--babylon-transition), background var(--babylon-transition);
 }
 
 .babylon-preset-create-template svg {
@@ -1283,18 +1303,18 @@
 }
 
 .babylon-preset-create-template:hover {
-	color: var(--text-normal);
-	background: var(--background-modifier-hover);
+	color: var(--babylon-text-primary);
+	background: var(--babylon-bg-hover);
 }
 
 /* ── Preset Manager: tabular field list ────────────────────── */
 
 /* fields section: bordered frame like the field-selector identity picker */
 .babylon-preset-fieldsbox {
-	border: 1px solid var(--background-modifier-border);
-	border-radius: var(--radius-m);
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-md);
 	overflow: hidden;
-	background: var(--background-primary);
+	background: var(--babylon-bg-base);
 	width: 100%;
 	box-sizing: border-box;
 }
@@ -1314,15 +1334,15 @@
 	align-items: center;
 	gap: var(--size-2-2);
 	padding: var(--size-2-3) var(--size-4-2);
-	background: var(--background-secondary);
-	border-bottom: 1px solid var(--background-modifier-border);
+	background: var(--babylon-bg-surface);
+	border-bottom: 1px solid var(--babylon-border);
 }
 
 .babylon-preset-fields-title-icon {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 }
 
 .babylon-preset-fields-title-icon svg {
@@ -1342,12 +1362,12 @@
 	margin-left: auto;
 	font-size: 0.8em;
 	padding: 2px 8px;
-	border-radius: var(--radius-s);
-	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--babylon-radius-sm);
+	border: 1px solid var(--babylon-border);
 	background: transparent;
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 	cursor: pointer;
-	transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+	transition: color var(--babylon-transition), border-color var(--babylon-transition), background var(--babylon-transition);
 }
 
 .babylon-preset-pick-many svg {
@@ -1356,9 +1376,9 @@
 }
 
 .babylon-preset-pick-many:hover {
-	color: var(--text-normal);
-	border-color: var(--background-modifier-border-hover);
-	background: var(--background-modifier-hover);
+	color: var(--babylon-text-primary);
+	border-color: var(--babylon-border-hover);
+	background: var(--babylon-bg-hover);
 }
 
 /* shared column template for the header and each field row.
@@ -1386,7 +1406,7 @@
 	font-weight: 600;
 	text-transform: uppercase;
 	letter-spacing: 0.03em;
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 	padding: var(--size-2-2) var(--size-2-2) var(--size-2-1);
 }
 
@@ -1431,16 +1451,16 @@
 
 /* field rows: card-style with background + border */
 .babylon-preset-row {
-	background-color: var(--background-primary-alt);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: var(--radius-s);
+	background-color: var(--babylon-bg-elevated);
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-sm);
 	padding: var(--size-2-2);
 	margin: 0 var(--size-2-2) var(--size-2-2);
-	transition: border-color 0.12s ease;
+	transition: border-color var(--babylon-transition);
 }
 
 .babylon-preset-row:hover {
-	border-color: var(--background-modifier-border-hover);
+	border-color: var(--babylon-border-hover);
 }
 
 .babylon-preset-move {
@@ -1456,7 +1476,7 @@
 	min-width: 0;
 	height: var(--input-height);
 	padding: 0 var(--size-2-2);
-	border-radius: var(--radius-s);
+	border-radius: var(--babylon-radius-sm);
 }
 
 .babylon-preset-apikey-box {
@@ -1472,7 +1492,7 @@
 	min-width: 0;
 	height: var(--input-height);
 	padding: 0 var(--size-2-2);
-	border-radius: var(--radius-s);
+	border-radius: var(--babylon-radius-sm);
 }
 
 .babylon-preset-type {
@@ -1481,7 +1501,7 @@
 	height: var(--input-height);
 	text-align: left;
 	padding: 0 var(--size-2-2);
-	border-radius: var(--radius-s);
+	border-radius: var(--babylon-radius-sm);
 }
 
 .babylon-preset-sync {
@@ -1492,6 +1512,8 @@
 	cursor: pointer;
 }
 
+/* themes hide bare checkboxes behind .checkbox-container; this is the visible
+   control, so it must win over that rule */
 .babylon-preset-sync input[type="checkbox"] {
 	display: block !important;
 	width: 16px;
@@ -1516,7 +1538,7 @@
 	background: transparent;
 	border: none;
 	box-shadow: none;
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 	cursor: pointer;
 	display: inline-flex;
 	align-items: center;
@@ -1524,7 +1546,7 @@
 	width: 22px;
 	height: 22px;
 	padding: 0;
-	border-radius: var(--radius-s);
+	border-radius: var(--babylon-radius-sm);
 }
 
 .babylon-preset-pick svg,
@@ -1537,8 +1559,33 @@
 .babylon-preset-pick:hover,
 .babylon-preset-expand:hover,
 .babylon-preset-remove:hover {
-	background: var(--background-modifier-hover);
-	color: var(--text-normal);
+	background: var(--babylon-bg-hover);
+	color: var(--babylon-text-primary);
+}
+
+/* keyboard focus and disabled states for the icon-only preset controls */
+.babylon-preset-pick:focus-visible,
+.babylon-preset-expand:focus-visible,
+.babylon-preset-remove:focus-visible,
+.babylon-preset-create-template:focus-visible,
+.babylon-preset-pick-many:focus-visible,
+.babylon-preset-vmap-add:focus-visible,
+.babylon-preset-vmap-remove:focus-visible,
+.babylon-preset-drag-handle:focus-visible,
+.babylon-preset-back-button:focus-visible {
+	box-shadow: 0 0 0 2px var(--babylon-border-focus);
+	outline: none;
+}
+
+.babylon-preset-pick:disabled,
+.babylon-preset-expand:disabled,
+.babylon-preset-remove:disabled,
+.babylon-preset-create-template:disabled,
+.babylon-preset-pick-many:disabled,
+.babylon-preset-vmap-add:disabled,
+.babylon-preset-vmap-remove:disabled {
+	opacity: 0.5;
+	pointer-events: none;
 }
 
 /* expanded format box spans the whole row */
@@ -1558,20 +1605,20 @@
 
 /* default radio next to the preset name */
 .babylon-preset-default-radio {
-	accent-color: var(--interactive-accent);
+	accent-color: var(--babylon-accent);
 	flex-shrink: 0;
 }
 
 /* name validation in the editor */
 .babylon-preset-name-error-input {
-	border-color: var(--color-red) !important;
-	box-shadow: 0 0 0 2px var(--color-red) !important;
+	border-color: var(--babylon-danger) !important;
+	box-shadow: 0 0 0 2px var(--babylon-danger) !important;
 }
 
 .babylon-preset-name-error {
 	margin-top: var(--size-2-1);
 	font-size: 0.8em;
-	color: var(--color-red);
+	color: var(--babylon-danger);
 }
 
 /* prefixed so the class cannot collide with a theme's own .hidden */
@@ -1582,7 +1629,7 @@
 /* quick field-picker footer (Cancel / Apply) */
 .babylon-field-pick-footer {
 	margin-top: var(--size-4-3);
-	border-top: 1px solid var(--background-modifier-border);
+	border-top: 1px solid var(--babylon-border);
 	padding-top: var(--size-4-2);
 }
 
@@ -1603,8 +1650,8 @@
 	left: var(--size-4-2);
 	z-index: var(--layer-modal);
 	padding: var(--size-2-1);
-	border-radius: var(--radius-s);
-	color: var(--text-muted);
+	border-radius: var(--babylon-radius-sm);
+	color: var(--babylon-text-secondary);
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -1627,9 +1674,9 @@
 }
 
 .babylon-preset-manager-modal .babylon-preset-back-button:hover {
-	background: var(--background-modifier-hover) !important;
-	color: var(--text-normal);
-	border-radius: var(--radius-s);
+	background: var(--babylon-bg-hover) !important;
+	color: var(--babylon-text-primary);
+	border-radius: var(--babylon-radius-sm);
 }
 
 .babylon-preset-manager-modal .babylon-preset-back-button.babylon-hidden {
@@ -1648,7 +1695,7 @@
 	box-shadow: none !important;
 	appearance: none;
 	-webkit-appearance: none;
-	color: var(--text-faint);
+	color: var(--babylon-text-faint);
 	cursor: grab;
 }
 
@@ -1677,8 +1724,8 @@
 	left: var(--size-2-2);
 	right: var(--size-2-2);
 	height: 2px;
-	border-radius: 2px;
-	background: var(--interactive-accent);
+	border-radius: var(--babylon-radius-sm);
+	background: var(--babylon-accent);
 	z-index: 2;
 	pointer-events: none;
 }
@@ -1716,7 +1763,7 @@
 
 .babylon-date-format-desc .babylon-date-format-current {
 	font-weight: 600;
-	color: var(--text-accent);
+	color: var(--babylon-text-accent);
 	text-transform: uppercase;
 	letter-spacing: 0.02em;
 }

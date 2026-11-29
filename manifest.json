@@ -1,7 +1,7 @@
 {
 	"id": "babylon",
 	"name": "Babylon",
-	"version": "0.1.0",
+	"version": "1.0.0",
 	"minAppVersion": "1.12.0",
 	"description": "Build a media library in your vault: search AniList, create notes from visual presets, and sync progress one way into frontmatter.",
 	"author": "flassuu",

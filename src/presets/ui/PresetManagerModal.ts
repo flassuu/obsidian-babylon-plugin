@@ -70,6 +70,7 @@ class FieldQuickPickModal extends Modal {
 	}
 
 	onOpen(): void {
+		this.contentEl.addClass('babylon-scope');
 		this.render();
 	}
 
@@ -237,12 +238,14 @@ export class PresetManagerModal extends Modal {
 	}
 
 	async onOpen(): Promise<void> {
+		// tokens live on .babylon-scope; the modal root also hosts the back button
+		this.modalEl.addClass('babylon-scope');
 		this.ensureBackEl();
 		this.collection = await loadPresets(this.plugin.app, this.presetPath());
 		this.renderList();
 	}
 
-	// the back arrow mirrors the close (✕) button: transparent icon at the top-left
+	// the back arrow mirrors the modal close button: transparent icon at the top-left
 	private ensureBackEl(): void {
 		if (this.backEl) return;
 		const btn = this.modalEl.createEl('button', {
@@ -266,7 +269,7 @@ export class PresetManagerModal extends Modal {
 		this.edit = null;
 		this.contentEl.empty();
 		this.titleEl.setText(tr('preset-manager-title'));
-		if (this.backEl) this.backEl.addClass('hidden');
+		if (this.backEl) this.backEl.addClass('babylon-hidden');
 
 		const wrapper = this.contentEl.createDiv({ cls: 'babylon-preset-manager' });
 
@@ -412,7 +415,7 @@ export class PresetManagerModal extends Modal {
 		}
 		this.contentEl.empty();
 		this.titleEl.setText(this.editorTitle(state.preset.name));
-		if (this.backEl) this.backEl.removeClass('hidden');
+		if (this.backEl) this.backEl.removeClass('babylon-hidden');
 
 		const wrapper = this.contentEl.createDiv({ cls: 'babylon-preset-manager' });
 		const editor = wrapper.createDiv({ cls: 'babylon-preset-editor' });
@@ -556,7 +559,7 @@ export class PresetManagerModal extends Modal {
 		const el = this.contentEl.querySelector('.babylon-preset-name-error');
 		if (!(el instanceof HTMLElement)) return;
 		el.textContent = msg;
-		el.classList.remove('hidden');
+		el.classList.remove('babylon-hidden');
 		// restart the fade-in animation on every show
 		el.classList.remove('babylon-animate-in');
 		void el.offsetWidth;
@@ -569,7 +572,7 @@ export class PresetManagerModal extends Modal {
 		const el = this.contentEl.querySelector('.babylon-preset-name-error');
 		if (!el) return;
 		el.textContent = '';
-		el.classList.add('hidden');
+		el.classList.add('babylon-hidden');
 	}
 
 	private isDuplicateName(name: string): boolean {
@@ -1048,11 +1051,13 @@ export class PresetManagerModal extends Modal {
 		for (let i = 0; i < rows.length; i++) {
 			this.renderVmapRow(mapEl, state, field, i);
 		}
-		mapEl.createEl('button', {
+		const addRowBtn = mapEl.createEl('button', {
 			cls: 'babylon-preset-vmap-add',
-			text: '+ ' + tr('preset-format-value-map-add'),
 			attr: { type: 'button' },
-		}).addEventListener('click', () => {
+		});
+		setIcon(addRowBtn, 'plus');
+		addRowBtn.append(tr('preset-format-value-map-add'));
+		addRowBtn.addEventListener('click', () => {
 			state.vmaps.get(field.id)!.push({ from: '', to: '' });
 			this.renderEditor();
 		});

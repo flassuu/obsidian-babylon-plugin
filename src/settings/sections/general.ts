@@ -34,7 +34,7 @@ export function createGeneralSection(
 	desc.createEl('br');
 	desc.createSpan({ text: tr('settings-date-format-current') });
 	const previewEl = desc.createEl('b', {
-		cls: 'u-pop',
+		cls: 'babylon-date-format-current',
 		text: formatDate(new Date(), plugin.settings.dateFormat),
 	});
 	dateFormatSetting.addText((text) => {

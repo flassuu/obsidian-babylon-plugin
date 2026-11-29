@@ -151,7 +151,6 @@ export class AddFromListModal extends Modal {
 						src: media.coverImage.large,
 						width: '40',
 						height: '56',
-						style: 'object-fit: cover; border-radius: 4px;',
 					},
 				});
 			}

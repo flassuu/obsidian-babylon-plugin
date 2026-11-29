@@ -35,6 +35,7 @@ class TypePickerModal extends Modal {
 
 	onOpen(): void {
 		const { contentEl } = this;
+		contentEl.addClass('babylon-scope');
 		contentEl.createEl('h2', { text: tr('choose-type') });
 		for (const type of this.types) {
 			const btn = contentEl.createEl('button', {
@@ -65,6 +66,7 @@ class SourcePickerModal extends Modal {
 
 	onOpen(): void {
 		const { contentEl } = this;
+		contentEl.addClass('babylon-scope');
 		contentEl.createEl('h2', { text: tr('choose-source') });
 
 		const searchBtn = contentEl.createEl('button', {
