@@ -1,7 +1,7 @@
 {
 	"name": "obsidian-babylon-plugin",
 	"version": "1.0.0",
-	"description": "Universal media library plugin for Obsidian — track games, anime, books, movies, series with metadata from external APIs and bidirectional sync.",
+	"description": "Build a media library in Obsidian: AniList, OMDb and RAWG providers, visual presets and two-way AniList sync.",
 	"main": "main.js",
 	"type": "module",
 	"scripts": {
@@ -19,9 +19,13 @@
 		"media",
 		"library",
 		"tracker",
+		"anime",
+		"games",
+		"movies",
 		"anilist",
-		"steam",
-		"omdb"
+		"omdb",
+		"rawg",
+		"howlongtobeat"
 	],
 	"license": "MIT",
 	"devDependencies": {

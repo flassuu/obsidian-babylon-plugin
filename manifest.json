@@ -3,7 +3,7 @@
 	"name": "Babylon",
 	"version": "1.0.0",
 	"minAppVersion": "1.12.0",
-	"description": "Build a media library in your vault: search AniList, create notes from visual presets, and sync progress one way into frontmatter.",
+	"description": "Build a media library in your vault: search AniList, OMDb and RAWG, create notes from visual presets, and sync anime progress both ways.",
 	"author": "flassuu",
 	"authorUrl": "https://github.com/flassuu",
 	"isDesktopOnly": false
