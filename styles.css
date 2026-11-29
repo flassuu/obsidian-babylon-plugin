@@ -1,3 +1,37 @@
+/* ── Babylon design tokens ──────────────────────────────────────
+   Tier 1: components consume --babylon-* only; each token maps to an
+   Obsidian semantic variable, so light, dark and community themes drive
+   the look. Tier 2: override a token on .babylon-scope to re-skin. */
+.babylon-scope {
+	/* Surfaces */
+	--babylon-bg-base: var(--background-primary);
+	--babylon-bg-surface: var(--background-secondary);
+	--babylon-bg-elevated: var(--background-primary-alt);
+	--babylon-bg-hover: var(--background-modifier-hover);
+	--babylon-bg-active: var(--background-modifier-active-hover);
+
+	/* Typography */
+	--babylon-text-primary: var(--text-normal);
+	--babylon-text-secondary: var(--text-muted);
+	--babylon-text-faint: var(--text-faint);
+	--babylon-text-accent: var(--text-accent);
+	--babylon-text-on-accent: var(--text-on-accent);
+
+	/* Borders and accents */
+	--babylon-border: var(--background-modifier-border);
+	--babylon-border-hover: var(--background-modifier-border-hover);
+	--babylon-border-focus: var(--background-modifier-border-focus);
+	--babylon-accent: var(--interactive-accent);
+	--babylon-accent-hover: var(--interactive-accent-hover);
+	--babylon-danger: var(--color-red);
+
+	/* Geometry and motion */
+	--babylon-radius-sm: var(--radius-s);
+	--babylon-radius-md: var(--radius-m);
+	--babylon-radius-lg: var(--radius-l);
+	--babylon-transition: 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
 .babylon-search-result {
 	padding: 0.5em 0;
 }
@@ -85,16 +119,15 @@
 	gap: 24px;
 	padding: 20px;
 	margin-bottom: 1.5em;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 8px;
-	background: var(--background-primary-alt);
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-md);
+	background: var(--babylon-bg-elevated);
 	align-items: center;
 }
 
-
-
 .babylon-about-left {
 	flex: 1;
+	min-width: 0;
 }
 
 .babylon-about-right {
@@ -119,24 +152,35 @@
 
 .babylon-about-version {
 	font-size: 0.85em;
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 }
 
-/* changelog icon next to the version label - a plain icon span styled like
-   the token help icon (muted color, accent on hover, same 15px size). Uses
-   Obsidian's native tooltip (aria-label) instead of a custom bubble; the
-   cursor stays unchanged on hover. */
+/* changelog icon button next to the version label: muted like the token help
+   icon, accent on hover. The label comes from aria-label, so Obsidian renders
+   the native tooltip instead of a custom bubble. */
 .babylon-changelog-btn {
-	display: inline-block;
-	vertical-align: middle;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
 	margin-left: var(--size-4-2);
-	color: var(--text-muted);
+	padding: 0;
+	border: none;
+	background: transparent;
+	box-shadow: none;
+	color: var(--babylon-text-secondary);
 	flex-shrink: 0;
 	align-self: center;
-	cursor: default;
+	cursor: pointer;
+	border-radius: var(--babylon-radius-sm);
+	transition: color var(--babylon-transition), background-color var(--babylon-transition);
 }
 .babylon-changelog-btn:hover {
-	color: var(--text-accent);
+	color: var(--babylon-text-accent);
+	background: var(--babylon-bg-hover);
+}
+.babylon-changelog-btn:focus-visible {
+	box-shadow: 0 0 0 2px var(--babylon-border-focus);
+	outline: none;
 }
 .babylon-changelog-btn svg {
 	width: 15px;
@@ -146,10 +190,10 @@
 .babylon-about-author {
 	margin: 0 0 8px;
 	font-size: 0.9em;
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 }
 .babylon-about-author a {
-	color: var(--text-accent);
+	color: var(--babylon-text-accent);
 	text-decoration: none;
 }
 .babylon-about-author a:hover {
@@ -159,8 +203,9 @@
 .babylon-about-desc {
 	margin: 0;
 	font-size: 0.85em;
-	color: var(--text-muted);
+	color: var(--babylon-text-secondary);
 	line-height: 1.5;
+	overflow-wrap: anywhere;
 }
 
 .babylon-about-btn {
@@ -168,17 +213,25 @@
 	align-items: center;
 	gap: 6px;
 	padding: 8px 12px;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 6px;
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-sm);
 	text-decoration: none;
-	color: var(--text-normal);
+	color: var(--babylon-text-primary);
 	font-size: 0.85em;
 	font-weight: 500;
-	transition: background-color 0.15s;
+	transition: background-color var(--babylon-transition), border-color var(--babylon-transition);
 }
 .babylon-about-btn:hover {
-	background-color: var(--background-modifier-hover);
+	background-color: var(--babylon-bg-hover);
+	border-color: var(--babylon-border-hover);
 	text-decoration: none;
+}
+.babylon-about-btn:active {
+	background-color: var(--babylon-bg-active);
+}
+.babylon-about-btn:focus-visible {
+	box-shadow: 0 0 0 2px var(--babylon-border-focus);
+	outline: none;
 }
 .babylon-about-btn svg {
 	width: 16px;
@@ -187,7 +240,8 @@
 }
 
 /* the Discord logo needs a bit more room: the padded viewBox shrinks it, so
-   render it slightly larger than the lucide icons to keep the same visual size */
+   render it slightly larger than the lucide icons to keep the same visual size.
+   Brand marks that Lucide does not ship are the only non-Lucide icons. */
 .babylon-about-btn svg.babylon-discord-svg {
 	width: 18px;
 	height: 18px;
@@ -917,27 +971,27 @@
 
 /* a level-2+ container header gets its own single-row box ("( Anime )") */
 .babylon-collapsible:not(.babylon-collapsible-level-1):has(> .setting-items > .babylon-collapsible) > .babylon-collapsible-header {
-	background-color: var(--background-primary-alt);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 8px;
+	background-color: var(--babylon-bg-elevated);
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-md);
 	margin-bottom: var(--size-4-3);
 }
 
 /* level-1 groups that show rows (General, API keys): heading above,
    the rounded box wraps just the rows */
 .babylon-collapsible-level-1:not(:has(> .setting-items > .babylon-collapsible)) > .setting-items {
-	background-color: var(--background-primary-alt);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 8px;
+	background-color: var(--babylon-bg-elevated);
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-md);
 }
 
 /* level-2+ groups that show rows (Provider, Personalization, Sync,
    Presets, Output folder, Legacy, each media type): the whole group
    is one box, title on top, rows below with dividers */
 .babylon-collapsible:not(.babylon-collapsible-level-1):not(:has(> .setting-items > .babylon-collapsible)) {
-	background-color: var(--background-primary-alt);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 8px;
+	background-color: var(--babylon-bg-elevated);
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-md);
 	overflow: hidden;
 }
 .babylon-collapsible:not(.babylon-collapsible-level-1):not(:has(> .setting-items > .babylon-collapsible)) > .setting-items {

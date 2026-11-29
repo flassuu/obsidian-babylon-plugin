@@ -10,7 +10,7 @@ import { DEFAULT_SETTINGS, migrateSettings, collectLegacyFieldSelection } from '
 import type { BabylonSettings, ContentProvider, MediaType } from './types';
 import { initFields } from './fields';
 import { getFields } from './fields/FieldRegistry';
-import { SyncEngine, extractSourceId } from './sync';
+import { SyncEngine, resolveSourceId } from './sync';
 import type { NoteSyncChange } from './sync';
 import { SyncReviewModal } from './sync/ui/SyncReviewModal';
 import {
@@ -387,9 +387,9 @@ export default class BabylonPlugin extends Plugin {
 			new Notice('Sync is disabled.');
 			return;
 		}
-		const sourceId = extractSourceId(file.name);
+		const sourceId = resolveSourceId(this.app, file);
 		if (!sourceId) {
-			new Notice('Cannot determine source ID from filename.');
+			new Notice(tr('notice-sync-no-source-id'));
 			return;
 		}
 

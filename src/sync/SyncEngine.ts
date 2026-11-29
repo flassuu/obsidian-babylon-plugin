@@ -17,6 +17,7 @@ import type BabylonPlugin from '../main';
 
 const SOURCE_ID_RE = / - (\d+)\.md$/;
 
+// filename fallback for notes created before sourceId was written to frontmatter
 export function extractSourceId(filename: string): string | null {
 	const m = filename.match(SOURCE_ID_RE);
 	return m?.[1] ?? null;
@@ -25,6 +26,15 @@ export function extractSourceId(filename: string): string | null {
 export function readFrontmatter(app: App, file: TFile): Record<string, unknown> {
 	const meta = app.metadataCache.getFileCache(file);
 	return meta?.frontmatter ?? {};
+}
+
+// frontmatter is the source of truth; the filename pattern is only a fallback
+export function resolveSourceId(app: App, file: TFile): string | null {
+	const raw = readFrontmatter(app, file)['sourceId'];
+	if (raw !== undefined && raw !== null && String(raw).trim() !== '') {
+		return String(raw).trim();
+	}
+	return extractSourceId(file.name);
 }
 
 export type { RemoteEntryValues, RemoteDataMap } from '../types';
@@ -209,7 +219,7 @@ export class SyncEngine {
 		const result = new Map<string, TFile>();
 		for (const file of files) {
 			if (!file.path.startsWith(folder)) continue;
-			const sourceId = extractSourceId(file.name);
+			const sourceId = resolveSourceId(this.app, file);
 			if (sourceId) result.set(sourceId, file);
 		}
 		return result;

@@ -69,10 +69,11 @@ interface FakeEntry {
 	content: string;
 }
 
-function makeHarness(overrides: { noteIgnoreOverrides?: Record<string, string[]> } = {}) {
+function makeHarness(overrides: { noteIgnoreOverrides?: Record<string, string[]>; noteName?: string } = {}) {
 	const files = new Map<string, FakeEntry>();
 	const presetFile = new TFile('Templates/anime.preset.json');
-	const noteFile = new TFile(notePath);
+	const activeNotePath = overrides.noteName ? `Content/Anime/${overrides.noteName}` : notePath;
+	const noteFile = new TFile(activeNotePath);
 	files.set(presetFile.path, { file: presetFile, content: JSON.stringify(preset) });
 	files.set(noteFile.path, { file: noteFile, content: noteText() });
 
@@ -169,5 +170,12 @@ describe('SyncEngine (preset mode)', () => {
 		files.delete('Templates/anime.preset.json');
 		const result = await engine.syncAll('anime', remote);
 		expect(result.changes).toHaveLength(0);
+	});
+
+	it('finds notes by frontmatter sourceId when the filename has none', async () => {
+		const { engine, remote } = makeHarness({ noteName: 'One Piece.md' });
+		const result = await engine.syncAll('anime', remote);
+		expect(result.changes).toHaveLength(1);
+		expect(result.changes[0]!.sourceId).toBe('21');
 	});
 });

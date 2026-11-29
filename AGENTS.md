@@ -48,6 +48,24 @@ docs/            specification, roadmap, changelog, API notes
 - Conventional commits. Keep `docs/CHANGELOG.md` updated for user-visible
   changes.
 
+## UI and design
+
+All settings, modals, and `styles.css` follow the `obsidian-native-ui` skill:
+`.opencode/skills/obsidian-native-ui/SKILL.md`. Load it before any UI or CSS
+work; it is the design contract, not a suggestion.
+
+- Never call `this.display()` from a change or click handler. Update the
+  affected container (or its class) instead.
+- No emojis or Unicode symbols as signifiers. Icons come from Lucide through
+  `setIcon()`; brand marks that Lucide lacks are the only exception.
+- Every raw `<button>` gets `type="button"`. Interactive actions are buttons,
+  not anchors with `href="#"`.
+- No hardcoded colours. Rules consume `--babylon-*` tokens defined on
+  `.babylon-scope`; migrate a component completely when you touch it.
+- Accordion headers expose `aria-expanded` and keyboard activation, and fold
+  through a class instead of destroying their contents.
+- Check the result with `npm run build` and `npm run lint`.
+
 ## Docs
 
 `docs/` is the only place for explanations: `SPECIFICATION.md`, `ROADMAP.md`,

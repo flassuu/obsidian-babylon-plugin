@@ -1,4 +1,4 @@
-export { SyncEngine, extractSourceId, readFrontmatter } from './SyncEngine';
+export { SyncEngine, extractSourceId, resolveSourceId, readFrontmatter } from './SyncEngine';
 export { NoteIgnoreStore } from './NoteIgnoreStore';
 export { SyncReviewModal } from './ui/SyncReviewModal';
 export type { RemoteEntryValues, RemoteDataMap } from '../types';
