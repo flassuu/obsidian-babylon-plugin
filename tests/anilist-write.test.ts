@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSaveVariables, parseFuzzyDate } from '../src/providers/anilistListWrite';
+import { buildSaveVariables, mergeAdvancedScoreArray, parseFuzzyDate } from '../src/providers/anilistListWrite';
 
 describe('AniList write adapter', () => {
 	it('maps the flattened values to mutation variables', () => {
@@ -34,5 +34,13 @@ describe('AniList write adapter', () => {
 		expect(parseFuzzyDate('2024-03-02')).toEqual({ year: 2024, month: 3, day: 2 });
 		expect(parseFuzzyDate('2024')).toEqual({ year: 2024, month: 1, day: 1 });
 		expect(parseFuzzyDate('nope')).toBe(null);
+	});
+
+	it('merges advanced scores into the existing order', () => {
+		const current = { Story: 8, 'Visual Direction': 8.5, Enjoyment: 9 };
+		expect(mergeAdvancedScoreArray(current, { visualDirection: 7, enjoyment: 10 }))
+			.toEqual([8, 7, 10]);
+		expect(mergeAdvancedScoreArray(current, { unknown: 5 })).toBe(null);
+		expect(mergeAdvancedScoreArray({}, { story: 5 })).toBe(null);
 	});
 });

@@ -37,6 +37,8 @@ export interface PresetField {
 	// form editor presentation; `auto`/unset derives it from the value type
 	widget?: FieldWidget;
 	rating?: RatingConfig;
+	// whether this field appears in the metadata form editor
+	inForm?: boolean;
 }
 
 export interface MediaPreset {
@@ -73,10 +75,28 @@ export function camelize(label: string): string {
 
 const ADV_SCORE_PREFIX = 'advancedScores.';
 const ADV_FLAT_PREFIX = 'advancedScore_';
+// short default frontmatter prefix: advancedScores_story -> aS_story
+const ADV_SHORT_PREFIX = 'aS';
 
 // true when an apiKey refers to a single advanced-score sub-value
 export function isAdvancedScoreKey(apiKey: string): boolean {
 	return apiKey.startsWith(ADV_SCORE_PREFIX);
+}
+
+// true when an apiKey refers to the whole advancedScores object
+export function isAdvancedScoresObject(apiKey: string): boolean {
+	return apiKey === 'advancedScores';
+}
+
+// frontmatter property for one custom sub-score. The default aggregate uses a
+// short prefix because Obsidian shows every property in the note header.
+export function advancedScoreProperty(property: string, sub: string): string {
+	const prefix = isAdvancedScoresObject(property) ? ADV_SHORT_PREFIX : property;
+	return `${prefix}_${sub}`;
+}
+
+export function advancedScorePropertyPrefix(property: string): string {
+	return `${isAdvancedScoresObject(property) ? ADV_SHORT_PREFIX : property}_`;
 }
 
 // remote data key used for sync lookups: "advancedScores.Story" -> "advancedScores.story"

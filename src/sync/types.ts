@@ -22,6 +22,10 @@ export interface NotePushChange {
 	title: string;
 	filePath: string;
 	changes: SyncFieldChange[];
+	// notes bridge context: the remote custom-field map and notes text, so a
+	// push updates the managed block without dropping the user's own text
+	customFields?: Record<string, string | number | boolean | null>;
+	notesText?: string;
 }
 
 // a field changed on both sides; the user picks a direction
@@ -31,6 +35,10 @@ export interface NoteConflict {
 	title: string;
 	filePath: string;
 	changes: SyncFieldChange[];
+	// notes bridge context, kept so resolving a custom-field conflict to "local"
+	// does not drop the other values stored in the block
+	customFields?: Record<string, string | number | boolean | null>;
+	notesText?: string;
 }
 
 export interface SyncResult {

@@ -300,3 +300,12 @@ mutation ($mediaId: Int, $status: MediaListStatus, $progress: Int, $score: Float
 4. **`MediaListCollection`** is limited to ~11,000 most recent entries.
 5. **Custom lists must not be skipped** — a user may hide entries from standard lists.
 6. For search: `Page.media(search: "...", type: ANIME)` — 20 per page limit.
+   The query matches whole words only (`fri` returns nothing), so Babylon adds a
+   local popularity-catalog fallback for partial words.
+7. **`MediaListCollection` needs `userId`** (or `userName`); a bare `type`
+   argument fails with "User ID/Name & Type arguments required". Babylon resolves
+   `Viewer.id` once per token.
+8. **Custom fields travel in `notes`.** Babylon keeps a managed block between
+   `<!-- babylon:custom-fields -->` and `<!-- /babylon:custom-fields -->` with a
+   JSON map of user-created fields. The rest of the notes text belongs to the
+   user and is preserved on every write.

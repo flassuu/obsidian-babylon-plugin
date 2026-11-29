@@ -3,6 +3,7 @@ import { BabylonSettingTab } from './settings/SettingsTab';
 import { ProviderRegistry } from './providers/registry';
 import { AnilistProvider } from './providers/anilist';
 import { OmdProvider } from './providers/omdb';
+import { RawgProvider } from './providers/rawg';
 import { ContentService } from './services/ContentService';
 import { AddContentModal } from './ui/modals/AddContentModal';
 import { AddFromListModal } from './ui/modals/AddFromListModal';
@@ -59,7 +60,7 @@ class TypePickerModal extends Modal {
 			btn.createSpan({ text: tr(type) });
 			btn.addEventListener('click', () => {
 				this.close();
-				void this.plugin.startSearch(type);
+				this.plugin.startTypeAction(type);
 			});
 		}
 	}
@@ -121,6 +122,7 @@ export default class BabylonPlugin extends Plugin {
 	contentService!: ContentService;
 	anilistProvider!: AnilistProvider;
 	omdbProvider!: OmdProvider;
+	rawgProvider!: RawgProvider;
 	private legacyFieldSelection: string[] = [];
 
 	async onload() {
@@ -139,6 +141,11 @@ export default class BabylonPlugin extends Plugin {
 		this.omdbProvider = new OmdProvider();
 		this.omdbProvider.setApiKey(this.settings.apiKeys.omdb);
 		this.registry.register(this.omdbProvider);
+
+		this.rawgProvider = new RawgProvider();
+		this.rawgProvider.setApiKey(this.settings.apiKeys.rawg);
+		this.rawgProvider.setHltbEnabled(this.settings.games.hltbEnabled);
+		this.registry.register(this.rawgProvider);
 
 		this.settingsTab = new BabylonSettingTab(this.app, this);
 		this.addSettingTab(this.settingsTab);
@@ -291,16 +298,21 @@ export default class BabylonPlugin extends Plugin {
 		}
 
 		if (enabledTypes.length === 1 && enabledTypes[0]) {
-			const type = enabledTypes[0];
-			if (type === 'anime' && this.settings.anilistAuth.personalizationEnabled) {
-				new SourcePickerModal(this.app, this, type).open();
-			} else {
-				void this.startSearch(type);
-			}
+			this.startTypeAction(enabledTypes[0]);
 			return;
 		}
 
 		new TypePickerModal(this.app, this, enabledTypes).open();
+	}
+
+	// route a picked media type: anime with personalization offers the
+	// search-vs-my-list choice, everything else goes straight to search
+	startTypeAction(type: MediaType): void {
+		if (type === 'anime' && this.settings.anilistAuth.personalizationEnabled) {
+			new SourcePickerModal(this.app, this, type).open();
+		} else {
+			void this.startSearch(type);
+		}
 	}
 
 	private async handleSearchResult(
@@ -309,13 +321,16 @@ export default class BabylonPlugin extends Plugin {
 		result: import('./types').SearchResult,
 	): Promise<void> {
 		try {
+			// refresh the requested fields + token before fetching, so personal
+			// tracking data is always included in the detail query
+			await this.updateAnilistProvider();
 			const details = await provider.fetchDetails(result.sourceId, result.raw);
 			if (!details) {
 				new Notice(tr('notice-details-failed'));
 				return;
 			}
 			const file = await this.contentService.createNote(type, details, this.settings);
-			if (file) this.openMetadataForm(file, type);
+			if (file && this.settings.openFormOnCreate) this.openMetadataForm(file, type);
 		} catch (err) {
 			console.error('Babylon: Error creating note', err);
 			new Notice(tr('create-note-error'));
@@ -372,13 +387,17 @@ export default class BabylonPlugin extends Plugin {
 			return;
 		}
 
+		// refresh the requested fields + token before the list modal fetches
+		await this.updateAnilistProvider();
+
 		const modal = new AddFromListModal(
 			this.app,
 			this.settings.anilistAuth.accessToken,
 			(details) => {
 				void (async () => {
 					try {
-						await this.contentService.createNote('anime', details, this.settings);
+						const file = await this.contentService.createNote('anime', details, this.settings);
+						if (file && this.settings.openFormOnCreate) this.openMetadataForm(file, 'anime');
 					} catch (err) {
 						console.error('Babylon: Error creating note from list', err);
 						new Notice(tr('create-note-error'));
@@ -445,11 +464,17 @@ export default class BabylonPlugin extends Plugin {
 					new Notice(tr('notice-sync-not-configured', { type: tr(type) }));
 					continue;
 				}
-				const remoteData = await adapter.fetchAll(this.app, this.settings);
-				const result = await engine.syncAll(type, remoteData);
-				pulls.push(...result.changes);
-				pushes.push(...result.pushes);
-				conflicts.push(...result.conflicts);
+				try {
+					const remoteData = await adapter.fetchAll(this.app, this.settings);
+					const result = await engine.syncAll(type, remoteData);
+					pulls.push(...result.changes);
+					pushes.push(...result.pushes);
+					conflicts.push(...result.conflicts);
+				} catch (err) {
+					// one failing provider must not abort the others
+					console.error(`Babylon: sync failed for ${type}`, err);
+					new Notice(tr('sync-error'));
+				}
 			}
 
 			if (pulls.length === 0 && pushes.length === 0 && conflicts.length === 0) {

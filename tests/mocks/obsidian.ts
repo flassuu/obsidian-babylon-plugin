@@ -94,6 +94,10 @@ export class Component {}
 export function setIcon(_el: HTMLElement, _icon: string): void {}
 export function setTooltip(_el: HTMLElement, _text: string): void {}
 
+export function parseYaml(_yaml: string): unknown {
+	return {};
+}
+
 export function normalizePath(path: string): string {
 	return path.replace(/^\/+|\/+$/g, '');
 }

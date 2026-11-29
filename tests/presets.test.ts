@@ -5,7 +5,7 @@ import { initFields } from '../src/fields';
 import { buildDefaultPreset } from '../src/presets/PresetFieldFactory';
 import { PresetFormatter } from '../src/presets/PresetFormatter';
 import { buildFrontmatter, resolveDetailsValue } from '../src/presets/PresetFrontmatter';
-import { renderPresetBody } from '../src/presets/PresetTemplate';
+import { renderPresetBody, defaultBodyTemplate } from '../src/presets/PresetTemplate';
 import type { MediaDetails } from '../src/types';
 import type { MediaPreset } from '../src/presets/types';
 
@@ -58,7 +58,7 @@ describe('default preset', () => {
 	const preset = buildDefaultPreset('anime');
 
 	it('includes core and personal fields exactly once', () => {
-		expect(preset.fields).toHaveLength(21);
+		expect(preset.fields).toHaveLength(22);
 		const props = preset.fields.map((f) => f.property);
 		expect(new Set(props).size).toBe(props.length);
 		expect(preset.fields.map((f) => f.order)).toEqual([...Array(preset.fields.length).keys()]);
@@ -121,14 +121,27 @@ describe('buildFrontmatter', () => {
 		expect(fm).not.toMatch(/^myStatus:/m);
 	});
 
-	it('omits empty values and object fields', () => {
+	it('omits empty values and expands advanced scores into flat scalar keys', () => {
 		expect(fm).not.toMatch(/^completedAt:/m);
 		expect(fm).not.toMatch(/^advancedScores:/m);
+		expect(fm).toContain('aS_story: 8.5');
+		expect(fm).toContain('aS_art: 9');
+	});
+
+	it('expands advanced scores whatever type the preset stores', () => {
+		const base = renamedPreset();
+		const fields = base.fields.map((f) =>
+			f.apiKey === 'advancedScores' ? { ...f, type: 'array' as const } : f,
+		);
+		const typedFm = buildFrontmatter(details, { ...base, fields });
+		expect(typedFm).toContain('aS_story: 8.5');
+		expect(typedFm).not.toContain('[object Object]');
+		expect(typedFm).not.toContain('{"story"');
 	});
 
 	it('writes arrays as YAML block lists and quotes special strings', () => {
 		expect(fm).toContain('genres:\n  - "Action"\n  - "Adventure"');
-		expect(fm).toContain('notes: "note: with colon"');
+		expect(fm).toContain('review: "note: with colon"');
 	});
 
 	it('keeps identity fields at the end', () => {
@@ -136,8 +149,7 @@ describe('buildFrontmatter', () => {
 	});
 
 	it('resolves advanced score sub-values from flat keys and raw objects', () => {
-		expect(resolveDetailsValue({ advancedScore_story: 7.25 } as never, 'advancedScores.Story')).toBe(7.25);
-		expect(resolveDetailsValue({ advancedScores: { Story: 6.5 } } as never, 'advancedScores.Story')).toBe(6.5);
+		expect(resolveDetailsValue({ advancedScore_story: 7.25 } as never, 'advancedScores.Story')).toBe(7.25);		expect(resolveDetailsValue({ advancedScores: { Story: 6.5 } } as never, 'advancedScores.Story')).toBe(6.5);
 	});
 });
 
@@ -180,6 +192,25 @@ describe('renderPresetBody', () => {
 	it('returns an empty body when the template is missing', async () => {
 		const emptyApp = { vault: { getAbstractFileByPath: () => null, read: async () => '' } };
 		expect(await renderPresetBody(emptyApp as never, 'Templates/none.md', details, preset)).toBe('');
+	});
+
+	it('exposes advanced scores as dotted placeholders', async () => {
+		const app = {
+			vault: {
+				getAbstractFileByPath: () => makeTFile('Templates/anime.md'),
+				read: async () => 'Story: {{advancedScores.story}} / Art: {{advancedScores.art}}',
+			},
+		};
+		const body = await renderPresetBody(app as never, 'Templates/anime.md', details, preset);
+		expect(body).toBe('Story: 8.5 / Art: 9');
+	});
+});
+
+describe('defaultBodyTemplate', () => {
+	it('puts a banner block above the title when the preset has one', () => {
+		const body = defaultBodyTemplate(buildDefaultPreset('anime'));
+		expect(body.startsWith('```babylon-banner\n```')).toBe(true);
+		expect(body).toContain('# {{title}}');
 	});
 });
 

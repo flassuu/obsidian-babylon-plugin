@@ -11,10 +11,23 @@ import {
 	makePresetPath,
 	PresetFormatter,
 	remoteKeyFor,
+	isAdvancedScoresObject,
+	isAdvancedScoreKey,
+	advancedScoreProperty,
+	advancedScorePropertyPrefix,
 	type FieldFormat,
 	type MediaPreset,
+	type PresetField,
 } from '../presets';
-import { readFrontmatter, applySurgicalFrontmatterUpdates } from '../utils/frontmatter';
+import { readFrontmatter, readFrontmatterFromFile, applySurgicalFrontmatterUpdates } from '../utils/frontmatter';
+import { getFieldByKey } from '../fields/FieldRegistry';
+import {
+	mergeNotesBlock,
+	mergeCustomField,
+	splitNotesBlock,
+	type CustomFieldMap,
+} from './notesBridge';
+import { migrateAdvancedScoreProperties } from './advancedScores';
 import type BabylonPlugin from '../main';
 
 const SOURCE_ID_RE = / - (\d+)\.md$/;
@@ -55,6 +68,9 @@ interface SyncTarget {
 	property: string;
 	type: string;
 	format?: FieldFormat;
+	// a user-created field with no provider API counterpart; synced through the
+	// notes bridge instead of a mutation argument
+	custom?: boolean;
 }
 
 export class SyncEngine {
@@ -77,8 +93,16 @@ export class SyncEngine {
 		const result: SyncResult = { mediaType, changes: [], pushes: [], conflicts: [] };
 
 		const preset = await this.loadActivePreset(mediaType);
-		const targets = preset ? this.toTargets(preset) : [];
-		if (targets.length === 0) {
+		if (!preset) {
+			new Notice(tr('sync-nothing'));
+			return result;
+		}
+		const provider = this.providerForType(mediaType);
+		const notesBridge = provider?.listSync?.notesFields === true;
+		const customTargets = notesBridge ? this.toCustomTargets(mediaType, preset) : [];
+		if (customTargets.length > 0) this.explainCustomFieldsOnce();
+		const targets = this.toTargets(mediaType, preset);
+		if (targets.length === 0 && customTargets.length === 0) {
 			new Notice(tr('sync-nothing'));
 			return result;
 		}
@@ -91,28 +115,51 @@ export class SyncEngine {
 			const remote = remoteData.get(sourceId);
 			if (!remote) continue;
 
-			const fm = readFrontmatter(this.app, file);
+			// notes written before the flat-key change carry a nested map that
+			// Obsidian cannot display; rewrite it once per sync
+			await migrateAdvancedScoreProperties(this.app, file, preset, this.formatter);
+
+			const fm = await readFrontmatterFromFile(this.app, file);
 			const ignoredFields = this.ignoreStore.getIgnoredFields(sourceId);
 			const base = await this.store.getBase(mediaType, sourceId);
+
+			// separate the managed custom-field block from the user's notes text
+			let remoteNotesText = '';
+			let remoteCustom: CustomFieldMap = {};
+			if (notesBridge) {
+				const rawNotes = remote['notes'];
+				const split = splitNotesBlock(typeof rawNotes === 'string' ? rawNotes : '');
+				remoteNotesText = split.text;
+				remoteCustom = split.fields;
+				remote['notes'] = split.text ? split.text : null;
+			}
+
+			const noteTargets = this.expandAdvancedScores(targets, preset, remote).concat(customTargets);
 
 			const pulls: SyncFieldChange[] = [];
 			const pushes: SyncFieldChange[] = [];
 			const conflicts: SyncFieldChange[] = [];
 			const agreedBase: RemoteEntryValues = {};
 
-			for (const target of targets) {
+			for (const target of noteTargets) {
 				if (ignoredFields.includes(target.apiKey)) continue;
 
-				const localRaw = resolveFrontmatterValue(fm, target.property, target.apiKey);
-				const remoteRaw = remote[target.apiKey] ?? null;
+				const localRaw = resolveFrontmatterValue(
+					fm,
+					target.property,
+					target.custom ? target.property : target.apiKey,
+				);
+				const remoteRaw = target.custom ? (remoteCustom[target.property] ?? null) : (remote[target.apiKey] ?? null);
 
-				const formatted = this.formatter.apply(remoteRaw, target.format);
+				const formatted = target.custom ? remoteRaw : this.formatter.apply(remoteRaw, target.format);
 				const localVal = coerceValue(localRaw, target.type);
 				const remoteVal = coerceValue(formatted, target.type);
 				const baseRaw = base[target.apiKey];
 				const baseVal = baseRaw === undefined ? undefined : coerceValue(baseRaw, target.type);
 
-				const decision = mergeField(baseVal, localVal, remoteVal, target.type);
+				const decision = target.custom
+					? mergeCustomField(baseVal, localVal, remoteVal, target.type)
+					: mergeField(baseVal, localVal, remoteVal, target.type);
 				const change: SyncFieldChange = {
 					fieldKey: target.apiKey,
 					propertyName: target.property,
@@ -141,10 +188,24 @@ export class SyncEngine {
 				result.changes.push({ mediaType, sourceId, title, filePath: file.path, changes: pulls });
 			}
 			if (pushes.length > 0) {
-				result.pushes.push({ mediaType, sourceId, title, filePath: file.path, changes: pushes });
+				result.pushes.push({
+					mediaType,
+					sourceId,
+					title,
+					filePath: file.path,
+					changes: pushes,
+					...(notesBridge ? { customFields: remoteCustom, notesText: remoteNotesText } : {}),
+				});
 			}
 			if (conflicts.length > 0) {
-				result.conflicts.push({ mediaType, sourceId, title, filePath: file.path, changes: conflicts });
+				result.conflicts.push({
+					mediaType,
+					sourceId,
+					title,
+					filePath: file.path,
+					changes: conflicts,
+					...(notesBridge ? { customFields: remoteCustom, notesText: remoteNotesText } : {}),
+				});
 			}
 			if (Object.keys(agreedBase).length > 0) {
 				await this.store.updateBase(mediaType, sourceId, agreedBase);
@@ -154,15 +215,77 @@ export class SyncEngine {
 		return result;
 	}
 
-	private toTargets(preset: MediaPreset): SyncTarget[] {
+	// one-time explanation the first time a custom field is about to sync
+	private explainCustomFieldsOnce(): void {
+		if (this.plugin.settings.customFieldsNoticeShown) return;
+		this.plugin.settings.customFieldsNoticeShown = true;
+		void this.plugin.saveSettings();
+		new Notice(tr('notice-custom-fields-sync'), 15000);
+	}
+
+	// Obsidian properties only support scalars and lists, so legacy advanced
+	// maps are migrated to flat `aS_<sub>` keys before comparing (see
+	// sync/advancedScores.ts).
+	private toTargets(mediaType: MediaType, preset: MediaPreset): SyncTarget[] {
 		return preset.fields
-			.filter((f) => f.sync)
+			.filter((f) => f.sync && !this.isCustomField(mediaType, f))
 			.map((f) => ({
 				apiKey: remoteKeyFor(f.apiKey),
 				property: f.property,
 				type: f.type,
 				format: f.format,
 			}));
+	}
+
+	// a custom field has no FieldDefinition for this media type, so the provider
+	// API knows nothing about it; it travels inside the notes bridge instead
+	private isCustomField(mediaType: MediaType, field: PresetField): boolean {
+		if (!field.sync) return false;
+		if (field.apiKey === 'sourceId' || field.apiKey === 'provider') return false;
+		if (isAdvancedScoreKey(field.apiKey) || isAdvancedScoresObject(field.apiKey)) return false;
+		if (field.type === 'array' || field.type === 'object') return false;
+		return !getFieldByKey(mediaType, field.apiKey);
+	}
+
+	private toCustomTargets(mediaType: MediaType, preset: MediaPreset): SyncTarget[] {
+		return preset.fields
+			.filter((f) => this.isCustomField(mediaType, f))
+			.map((f) => ({
+				apiKey: `custom:${f.property}`,
+				property: f.property,
+				type: f.type,
+				custom: true,
+			}));
+	}
+
+	// the aggregate advancedScores field syncs per sub-score: expand it into one
+	// target per remote key, reading the local value from the flat frontmatter
+	// key written at note creation (advancedScores_story).
+	private expandAdvancedScores(
+		targets: SyncTarget[],
+		preset: MediaPreset,
+		remote: RemoteEntryValues,
+	): SyncTarget[] {
+		const hasAggregate = preset.fields.some((f) => f.sync && isAdvancedScoresObject(f.apiKey));
+		if (!hasAggregate) return targets;
+
+		const aggregate = preset.fields.find((f) => f.sync && isAdvancedScoresObject(f.apiKey));
+		if (!aggregate) return targets;
+
+		const expanded: SyncTarget[] = targets.filter((t) => t.apiKey !== 'advancedScores');
+		const present = new Set(expanded.map((t) => t.apiKey));
+		for (const remoteKey of Object.keys(remote)) {
+			if (!remoteKey.startsWith('advancedScores.')) continue;
+			if (present.has(remoteKey)) continue;
+			if (remote[remoteKey] === null || remote[remoteKey] === undefined) continue;
+			expanded.push({
+				apiKey: remoteKey,
+				property: advancedScoreProperty(aggregate.property, remoteKey.slice('advancedScores.'.length)),
+				type: 'number',
+				format: aggregate.format,
+			});
+		}
+		return expanded;
 	}
 
 	// write pulled values into the notes and remember the new merge base
@@ -174,17 +297,18 @@ export class SyncEngine {
 			const fm = readFrontmatter(this.app, file);
 			const updates: Record<string, string | number | boolean | null> = {};
 			const baseUpdate: RemoteEntryValues = {};
+			const remove: string[] = [];
 
 			for (const change of noteChange.changes) {
 				updates[change.propertyName] = change.remoteValue;
 				baseUpdate[change.fieldKey] = change.remoteValue;
 				if (change.propertyName !== change.fieldKey && fm[change.fieldKey] !== undefined) {
-					updates[change.fieldKey] = null;
+					remove.push(change.fieldKey);
 				}
 			}
 
 			updates['lastSyncAt'] = new Date().toISOString();
-			await applySurgicalFrontmatterUpdates(this.app, file, updates);
+			await applySurgicalFrontmatterUpdates(this.app, file, updates, { remove });
 			await this.store.updateBase(noteChange.mediaType, noteChange.sourceId, baseUpdate);
 		}
 	}
@@ -194,10 +318,44 @@ export class SyncEngine {
 		for (const note of pushes) {
 			const preset = await this.loadActivePreset(note.mediaType);
 			const values = this.valuesForPush(preset, note);
+			this.mergeCustomFieldsIntoValues(preset, note, values);
 			if (Object.keys(values).length === 0) continue;
 			await this.store.enqueue(note.mediaType, note.sourceId, values);
 		}
 		await this.flushQueue();
+	}
+
+	// custom fields travel inside the notes block: rebuild the map from the
+	// remote snapshot, apply the pushed values, then write the merged notes
+	private mergeCustomFieldsIntoValues(
+		preset: MediaPreset | null,
+		note: NotePushChange,
+		values: RemoteEntryValues,
+	): void {
+		const customChanges = note.changes.filter((ch) => ch.fieldKey.startsWith('custom:'));
+		const notesChange = note.changes.find((ch) => ch.fieldKey === 'notes');
+		// only rewrite the notes when we actually touch the block or its text
+		if (customChanges.length === 0 && !notesChange) return;
+		const hasContext = note.customFields !== undefined || note.notesText !== undefined;
+		if (!hasContext && customChanges.length === 0) return;
+
+		const map: CustomFieldMap = { ...(note.customFields ?? {}) };
+		for (const change of customChanges) {
+			const field = preset?.fields.find((f) => f.property === change.propertyName);
+			map[change.propertyName] = field?.type === 'boolean'
+				? change.localValue === 'true'
+				: change.localValue;
+		}
+
+		let text = note.notesText ?? '';
+		if (notesChange) text = String(notesChange.localValue ?? '');
+
+		values['notes'] = mergeNotesBlock(text, map);
+		for (const [key, value] of Object.entries(map)) {
+			if (value === null || value === undefined) continue;
+			// keep the merge base in step with what the block now holds
+			values[`custom:${key}`] = typeof value === 'boolean' ? (value ? 'true' : 'false') : value;
+		}
 	}
 
 	// push arbitrary frontmatter values for one note (used by the form editor)
@@ -220,9 +378,81 @@ export class SyncEngine {
 			if (inverted === null || typeof inverted === 'boolean') continue;
 			values[remoteKey] = inverted;
 		}
+
+		await this.pushCustomFieldsFromForm(mediaType, sourceId, preset, updates, values);
+		this.collectAdvancedScoreUpdates(preset, updates, values);
+
 		if (Object.keys(values).length === 0) return;
 		await this.store.enqueue(mediaType, sourceId, values);
 		await this.flushQueue(mediaType);
+	}
+
+	// the form edits each custom score as its own aS_<sub> property, so map those
+	// back to the canonical advancedScores.<sub> payload keys
+	private collectAdvancedScoreUpdates(
+		preset: MediaPreset,
+		updates: Record<string, string | number | boolean | null>,
+		values: RemoteEntryValues,
+	): void {
+		for (const field of preset.fields) {
+			if (!isAdvancedScoresObject(field.apiKey)) continue;
+			const prefix = advancedScorePropertyPrefix(field.property);
+			for (const [property, raw] of Object.entries(updates)) {
+				if (!property.startsWith(prefix)) continue;
+				const sub = property.slice(prefix.length);
+				const inverted = this.formatter.invert(raw, field.format);
+				const num = Number(inverted);
+				if (inverted === null || Number.isNaN(num)) continue;
+				values[`advancedScores.${sub}`] = num;
+			}
+		}
+	}
+
+	// the form editor has no remote snapshot, so fetch the entry notes once and
+	// merge the edited custom fields into the existing block
+	private async pushCustomFieldsFromForm(
+		mediaType: MediaType,
+		sourceId: string,
+		preset: MediaPreset,
+		updates: Record<string, string | number | boolean | null>,
+		values: RemoteEntryValues,
+	): Promise<void> {
+		const provider = this.providerForType(mediaType);
+		const adapter = provider?.listSync;
+		if (!adapter?.notesFields) return;
+
+		const customFields = preset.fields.filter(
+			(f) => this.isCustomField(mediaType, f) && f.property in updates,
+		);
+		const notesEdited = typeof updates['notes'] === 'string';
+		if (customFields.length === 0 && !notesEdited) return;
+
+		let notesText = '';
+		const map: CustomFieldMap = {};
+		try {
+			const remote = await adapter.fetchSingle(this.app, this.plugin.settings, sourceId);
+			const rawNotes = remote.get(sourceId)?.['notes'];
+			const split = splitNotesBlock(typeof rawNotes === 'string' ? rawNotes : '');
+			notesText = split.text;
+			Object.assign(map, split.fields);
+		} catch (err) {
+			// without the current notes we cannot merge safely; skip the custom
+			// push rather than risk dropping the user's text on AniList
+			console.warn('Babylon: could not read AniList notes for custom fields', err);
+			return;
+		}
+
+		for (const field of customFields) {
+			const raw = updates[field.property];
+			if (raw === undefined) continue;
+			map[field.property] = field.type === 'boolean' ? raw === true || raw === 'true' : raw;
+		}
+		if (typeof updates['notes'] === 'string') notesText = updates['notes'];
+		values['notes'] = mergeNotesBlock(notesText, map);
+		for (const [key, value] of Object.entries(map)) {
+			if (value === null || value === undefined) continue;
+			values[`custom:${key}`] = typeof value === 'boolean' ? (value ? 'true' : 'false') : value;
+		}
 	}
 
 	// run pending writes for a media type (or everything)
@@ -267,6 +497,24 @@ export class SyncEngine {
 		const fm = readFrontmatter(this.app, file);
 		const base: RemoteEntryValues = {};
 		for (const field of preset.fields) {
+			if (this.isCustomField(mediaType, field)) {
+				const key = `custom:${field.property}`;
+				if (!remoteKeys.includes(key)) continue;
+				const local = resolveFrontmatterValue(fm, field.property, field.property);
+				const value = coerceValue(local, field.type);
+				if (value !== null) base[key] = value;
+				continue;
+			}
+			if (isAdvancedScoresObject(field.apiKey)) {
+				for (const remoteKey of remoteKeys) {
+					if (!remoteKey.startsWith('advancedScores.')) continue;
+					const sub = remoteKey.slice('advancedScores.'.length);
+					const local = fm[advancedScoreProperty(field.property, sub)];
+					const value = coerceValue(local, 'number');
+					if (value !== null) base[remoteKey] = value;
+				}
+				continue;
+			}
 			const key = remoteKeyFor(field.apiKey);
 			if (!remoteKeys.includes(key)) continue;
 			const local = resolveFrontmatterValue(fm, field.property, field.apiKey);
@@ -287,9 +535,16 @@ export class SyncEngine {
 		if (!preset) return values;
 		for (const change of note.changes) {
 			const remoteKey = change.fieldKey;
+			if (remoteKey.startsWith('custom:')) {
+				// stored in the notes block, not in the mutation payload
+				if (change.localValue !== null) values[remoteKey] = change.localValue;
+				continue;
+			}
 			if (!WRITABLE_KEYS.has(remoteKey) && !remoteKey.startsWith('advancedScores.')) continue;
 			const field = preset.fields.find(
-				(f) => remoteKeyFor(f.apiKey) === remoteKey || f.property === change.propertyName,
+				(f) => remoteKeyFor(f.apiKey) === remoteKey
+					|| f.property === change.propertyName
+					|| (remoteKey.startsWith('advancedScores.') && isAdvancedScoresObject(f.apiKey)),
 			);
 			const inverted = this.formatter.invert(change.localValue, field?.format);
 			if (inverted === null || typeof inverted === 'boolean') continue;
@@ -347,6 +602,8 @@ function resolveFrontmatterValue(
 
 	return null;
 }
+
+// legacy advancedScores values are handled by sync/advancedScores.ts
 
 function getNestedValue(obj: Record<string, unknown>, path: string): unknown {
 	if (!path.includes('.')) return obj[path];

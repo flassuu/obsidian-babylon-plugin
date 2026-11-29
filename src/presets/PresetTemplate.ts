@@ -1,6 +1,7 @@
 import { App, TFile } from 'obsidian';
 import type { MediaDetails } from '../types';
 import type { MediaPreset } from './types';
+import { camelize, isAdvancedScoresObject } from './types';
 import { PresetFormatter } from './PresetFormatter';
 import { resolveDetailsValue } from './PresetFrontmatter';
 import { escapeYamlDoubleQuotes } from '../utils/yaml';
@@ -30,6 +31,17 @@ function buildValueMap(details: MediaDetails, preset: MediaPreset): Record<strin
 		const names: string[] = [f.property];
 		if (f.apiKey !== f.property) names.push(f.apiKey);
 
+		// the aggregate advancedScores object becomes {{advancedScores.story}}
+		// style placeholders, whatever type the preset editor stored
+		if (isAdvancedScoresObject(f.apiKey) && typeof raw === 'object' && !Array.isArray(raw)) {
+			for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+				const formatted = formatter.apply(value, f.format);
+				if (formatted === null) continue;
+				for (const name of names) map[`${name}.${camelize(key)}`] = String(formatted);
+			}
+			continue;
+		}
+
 		if (f.type === 'array') {
 			const arr = toArray(raw);
 			const joined = arr.map(String).join(', ');
@@ -42,6 +54,8 @@ function buildValueMap(details: MediaDetails, preset: MediaPreset): Record<strin
 			}
 			continue;
 		}
+
+		if (f.type === 'object') continue;
 
 		const formatted = formatter.apply(raw, f.format);
 		if (formatted === null) continue;
@@ -82,6 +96,12 @@ export function renderPresetBodyText(
 export function defaultBodyTemplate(preset: MediaPreset): string {
 	const props = new Set(preset.fields.map((f) => f.property));
 	const lines: string[] = [];
+
+	// provider artwork: a banner renders right above the title when the preset
+	// carries a banner property
+	if (props.has('bannerImage') || props.has('banner')) {
+		lines.push('```babylon-banner', '```', '');
+	}
 
 	lines.push(props.has('title') ? '# {{title}}' : '# Note title', '');
 

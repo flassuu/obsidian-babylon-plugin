@@ -1,11 +1,18 @@
 import type { ContentProvider, MediaDetails, MediaType, ProviderId, SearchResult } from '../types';
 import { fetchJson } from '../utils/fetcher';
-import { stripHtml } from '../utils/sanitize';
+import { normalizeTags, stripHtml } from '../utils/sanitize';
 import { getFields } from '../fields/FieldRegistry';
 import { anilistListSync } from './anilistListSync';
 import { anilistListWrite } from './anilistListWrite';
 
 const ANILIST_API = 'https://graphql.anilist.co';
+
+// AniList's `search` matches whole words only ("fri" finds nothing while
+// "frieren" does), so when the API returns nothing for a partial word we fall
+// back to a small cached popularity catalog and match titles locally.
+const CATALOG_PAGES = 2;
+const CATALOG_PAGE_SIZE = 50;
+const CATALOG_TTL = 15 * 60 * 1000;
 
 // fields always needed for search results
 const SEARCH_GRAPHQL = `
@@ -21,6 +28,20 @@ const SEARCH_GRAPHQL = `
   siteUrl
   status
 `.trim();
+
+const CATALOG_QUERY = `
+query ($page: Int, $perPage: Int) {
+  Page(page: $page, perPage: $perPage) {
+    media(type: ANIME, sort: POPULARITY_DESC) {
+      id
+      title { romaji english native userPreferred }
+      synonyms
+      coverImage { large }
+      seasonYear
+      format
+    }
+  }
+}`;
 
 // fields always needed for detail result (core rendering)
 const ALWAYS_DETAIL_GRAPHQL = `
@@ -54,6 +75,29 @@ function pickOriginalTitle(title: { romaji?: string; english?: string; native?: 
 	return title.romaji ?? title.native ?? title.english ?? title.userPreferred ?? 'Unknown';
 }
 
+interface CatalogEntry {
+	result: SearchResult;
+	titles: string[];
+}
+
+// lowercase, strip punctuation so "frieren:" still matches "frieren"
+function normalizeSearchText(text: string): string {
+	return text
+		.toLowerCase()
+		.replace(/[^\p{L}\p{N}]+/gu, ' ')
+		.trim();
+}
+
+// 0 = whole title starts with the query, 1 = a word starts with it, 2 = it
+// appears inside; -1 = no match. Lower is better.
+function matchRank(title: string, query: string): number {
+	if (!title || !query) return -1;
+	if (title.startsWith(query)) return 0;
+	if (title.split(' ').some((word) => word.startsWith(query))) return 1;
+	if (title.includes(query)) return 2;
+	return -1;
+}
+
 export class AnilistProvider implements ContentProvider {
 	id: ProviderId = 'anilist';
 	mediaTypes: MediaType[] = ['anime'];
@@ -65,6 +109,9 @@ export class AnilistProvider implements ContentProvider {
 	private hasToken = false;
 	private accessToken = '';
 	private badFieldKeys = new Set<string>();
+	private catalog: CatalogEntry[] | null = null;
+	private catalogAt = 0;
+	private catalogPromise: Promise<CatalogEntry[]> | null = null;
 
 	// tell the provider which fields the user wants in the graphql query
 	setRequestedFields(fields: string[], hasToken: boolean): void {
@@ -168,7 +215,10 @@ export class AnilistProvider implements ContentProvider {
 	}
 
 	// search anilist by title - returns minimal data for the suggestion list
-	async search(query: string): Promise<SearchResult[]> {
+	async search(rawQuery: string): Promise<SearchResult[]> {
+		const query = rawQuery.trim();
+		if (!query) return [];
+
 		const q = `${SEARCH_QUERY_HEAD}${SEARCH_GRAPHQL}
     }
   }
@@ -182,8 +232,16 @@ export class AnilistProvider implements ContentProvider {
 		const page = data['data'] as Record<string, unknown>;
 		const pageObj = page?.['Page'] as Record<string, unknown>;
 		const mediaList = pageObj?.['media'] as Array<Record<string, unknown>> ?? [];
+		const results = mediaList.map((media) => this.toSearchResult(media));
 
-		return mediaList.map((media) => ({
+		// AniList needs the full word, so "fri" yields nothing; try the local
+		// catalog only when the API found nothing at all.
+		if (results.length > 0 || query.length < 2) return results;
+		return this.searchCatalog(query);
+	}
+
+	private toSearchResult(media: Record<string, unknown>): SearchResult {
+		return {
 			provider: 'anilist',
 			sourceId: String(media['id']),
 			title: pickTitle(media['title'] as Record<string, string>),
@@ -191,7 +249,69 @@ export class AnilistProvider implements ContentProvider {
 			subtitle: (media['format'] as string) ?? null,
 			cover: (media['coverImage'] as Record<string, string>)?.['large'] ?? null,
 			raw: media,
-		}));
+		};
+	}
+
+	// match a partial word against a cached slice of the most popular anime
+	private async searchCatalog(query: string): Promise<SearchResult[]> {
+		const normalized = normalizeSearchText(query);
+		if (!normalized) return [];
+
+		const catalog = await this.loadCatalog();
+		const matches: Array<{ rank: number; index: number; result: SearchResult }> = [];
+
+		catalog.forEach((entry, index) => {
+			let best = -1;
+			for (const title of entry.titles) {
+				const rank = matchRank(normalizeSearchText(title), normalized);
+				if (rank === -1) continue;
+				if (best === -1 || rank < best) best = rank;
+			}
+			if (best !== -1) matches.push({ rank: best, index, result: entry.result });
+		});
+
+		matches.sort((a, b) => a.rank - b.rank || a.index - b.index);
+		return matches.slice(0, 20).map((m) => m.result);
+	}
+
+	// one catalog per session window, shared by every keystroke
+	private async loadCatalog(): Promise<CatalogEntry[]> {
+		const fresh = this.catalog && Date.now() - this.catalogAt < CATALOG_TTL;
+		if (fresh) return this.catalog ?? [];
+		if (this.catalogPromise) return this.catalogPromise;
+
+		this.catalogPromise = (async () => {
+			const entries: CatalogEntry[] = [];
+			try {
+				for (let page = 1; page <= CATALOG_PAGES; page++) {
+					const data = await fetchJson(ANILIST_API, 'POST', JSON.stringify({
+						query: CATALOG_QUERY,
+						variables: { page, perPage: CATALOG_PAGE_SIZE },
+					})) as Record<string, unknown>;
+					const pageObj = (data['data'] as Record<string, unknown>)?.['Page'] as Record<string, unknown>;
+					const mediaList = (pageObj?.['media'] as Array<Record<string, unknown>>) ?? [];
+					for (const media of mediaList) {
+						const title = media['title'] as Record<string, string> | undefined;
+						const titles = [
+							title?.romaji, title?.english, title?.native, title?.userPreferred,
+							...((media['synonyms'] as string[] | undefined) ?? []),
+						].filter((t): t is string => typeof t === 'string' && t.length > 0);
+						entries.push({ result: this.toSearchResult(media), titles });
+					}
+				}
+			} catch (err) {
+				console.warn('Babylon: search catalog failed', err);
+			}
+			this.catalog = entries;
+			this.catalogAt = Date.now();
+			return entries;
+		})();
+
+		try {
+			return await this.catalogPromise;
+		} finally {
+			this.catalogPromise = null;
+		}
 	}
 
 	// fetch full detail for a single anime - retries up to 3 times, skipping bad fields
@@ -287,10 +407,10 @@ export class AnilistProvider implements ContentProvider {
 			if (ru) details['title_ru'] = ru;
 		}
 
-		// join tag names into a comma-separated string
+		// join tag names into an Obsidian-friendly list (no commas, no spaces)
 		const tags = media['tags'] as Array<Record<string, unknown>> | undefined;
 		if (tags) {
-			details['tags'] = tags.map((t) => t['name']).filter(Boolean).join(', ');
+			details['tags'] = normalizeTags(tags.map((t) => t['name']).filter(Boolean) as string[]);
 		}
 
 		// expose cover variants individually

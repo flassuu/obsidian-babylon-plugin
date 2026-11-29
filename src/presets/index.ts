@@ -15,6 +15,9 @@ export {
 	makeFieldId,
 	camelize,
 	isAdvancedScoreKey,
+	isAdvancedScoresObject,
+	advancedScoreProperty,
+	advancedScorePropertyPrefix,
 	remoteKeyFor,
 	detailsKeyFor,
 } from './types';

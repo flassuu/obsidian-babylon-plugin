@@ -5,7 +5,7 @@ import type {
 	RemoteDataMap,
 	RemoteEntryValues,
 } from '../types';
-import { requestAnilist } from '../utils/fetcher';
+import { fetchAnilistUserId, requestAnilist } from '../utils/fetcher';
 
 // AniList implementation of the provider list-sync capability.
 
@@ -66,9 +66,23 @@ export function flattenEntry(entry: Record<string, unknown>): RemoteEntryValues 
 	return values;
 }
 
+// AniList's MediaListCollection requires a user id; the viewer id costs one
+// extra request, so cache it per token.
+let cachedUserId: { token: string; id: number } | null = null;
+
+async function getUserId(token: string): Promise<number> {
+	if (cachedUserId && cachedUserId.token === token) return cachedUserId.id;
+	const id = await fetchAnilistUserId(token);
+	cachedUserId = { token, id };
+	return id;
+}
+
 async function fetchAll(token: string, mediaType: 'ANIME' | 'MANGA'): Promise<RemoteDataMap> {
-	const gql = `query ($type: MediaType) { MediaListCollection(type: $type) { lists { entries { ${ENTRY_FIELDS} } } } }`;
-	const data = await requestAnilist(gql, { type: mediaType }, token) as Record<string, unknown>;
+	const userId = await getUserId(token);
+	const gql = `query ($userId: Int, $type: MediaType) {
+		MediaListCollection(userId: $userId, type: $type) { lists { entries { ${ENTRY_FIELDS} } } }
+	}`;
+	const data = await requestAnilist(gql, { userId, type: mediaType }, token) as Record<string, unknown>;
 	const collection = data?.['MediaListCollection'] as Record<string, unknown> ?? {};
 	const lists = (collection['lists'] as Array<Record<string, unknown>>) ?? [];
 
@@ -104,6 +118,8 @@ async function fetchSingle(token: string, sourceId: string): Promise<RemoteDataM
 }
 
 export const anilistListSync: ListSyncAdapter = {
+	notesFields: true,
+
 	isConfigured(settings: BabylonSettings): boolean {
 		return !!settings.anilistAuth.accessToken;
 	},
