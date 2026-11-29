@@ -45,13 +45,13 @@ export const DEFAULT_SETTINGS: BabylonSettings = {
 		movie: {
 			enabled: true,
 			folder: 'Content/Movies',
-			provider: null,
+			provider: 'omdb',
 			templatePath: '',
 		},
 		series: {
 			enabled: false,
 			folder: 'Content/Series',
-			provider: null,
+			provider: 'omdb',
 			templatePath: '',
 		},
 		game: {

@@ -15,6 +15,7 @@ export function createApiSection(
 				.setValue(plugin.settings.apiKeys.omdb)
 				.onChange(async (value) => {
 					plugin.settings.apiKeys.omdb = value;
+					plugin.omdbProvider.setApiKey(value);
 					await plugin.saveSettings();
 				}),
 		);

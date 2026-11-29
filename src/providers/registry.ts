@@ -15,6 +15,11 @@ export class ProviderRegistry {
 		return this.typeMap.get(type) ?? null;
 	}
 
+	// all providers registered for a media type (for provider pickers)
+	forTypeAll(type: MediaType): ContentProvider[] {
+		return [...this.providers.values()].filter((p) => p.mediaTypes.includes(type));
+	}
+
 	get(id: ProviderId): ContentProvider | null {
 		return this.providers.get(id) ?? null;
 	}

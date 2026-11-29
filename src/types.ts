@@ -82,8 +82,10 @@ export interface ContentProvider {
 	id: ProviderId;
 	mediaTypes: MediaType[];
 	requiresKey: boolean;
-	search(query: string): Promise<SearchResult[]>;
+	search(query: string, mediaType?: MediaType): Promise<SearchResult[]>;
 	fetchDetails(sourceId: string, raw?: unknown): Promise<MediaDetails | null>;
+	// providers that need configuration before they can answer
+	isConfigured?(): boolean;
 	// providers that can sync the user's own list expose this adapter
 	listSync?: ListSyncAdapter;
 }

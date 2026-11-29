@@ -1,7 +1,7 @@
 import { Setting, type App } from 'obsidian';
 import type BabylonPlugin from '../../main';
 import { tr } from '../../i18n';
-import type { MediaType } from '../../types';
+import type { MediaType, ProviderId } from '../../types';
 import { createAnimeSection } from './anilist';
 import { addFolderPicker } from '../ui/FolderPicker';
 import { createCollapsible, createObsidianToggle } from '../ui/CollapsibleSection';
@@ -44,6 +44,23 @@ function createBasicSettings(
 	const settings = plugin.settings.media[key];
 	if (!settings) return;
 	const app = plugin.app;
+
+	// provider picker for every media type that has at least one provider
+	const providers = plugin.registry.forTypeAll(key);
+	if (providers.length > 0) {
+		new Setting(section)
+			.setName(tr('settings-provider'))
+			.setDesc(tr('settings-provider-desc'))
+			.addDropdown((dropdown) => {
+				dropdown.addOption('', tr('settings-provider-none'));
+				for (const p of providers) dropdown.addOption(p.id, tr(`provider-${p.id}`));
+				dropdown.setValue(settings.provider ?? '');
+				dropdown.onChange(async (value) => {
+					settings.provider = (value || null) as ProviderId | null;
+					await plugin.saveSettings();
+				});
+			});
+	}
 
 	const folderSetting = new Setting(section)
 		.setName(tr('settings-folder'))
@@ -103,10 +120,12 @@ export function createMediaSection(
 			createAnimeSection(section.body, plugin);
 		} else {
 			createBasicSettings(section.body, plugin, mt.key);
-			section.body.createEl('p', {
-				text: tr('settings-coming-soon'),
-				cls: 'setting-item-description',
-			});
+			if (plugin.registry.forTypeAll(mt.key).length === 0) {
+				section.body.createEl('p', {
+					text: tr('settings-coming-soon'),
+					cls: 'setting-item-description',
+				});
+			}
 		}
 	}
 }

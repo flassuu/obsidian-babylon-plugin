@@ -36,7 +36,7 @@ export function buildDefaultPreset(mediaType: MediaType, name = 'Main'): MediaPr
 		});
 	}
 
-	for (const [apiKey, type] of [['sourceId', 'number'], ['provider', 'string']] as const) {
+	for (const [apiKey, type] of [['sourceId', 'string'], ['provider', 'string']] as const) {
 		result.push({
 			id: makeFieldId(),
 			apiKey,
@@ -90,7 +90,7 @@ export function buildPresetFromSelection(
 		add(key, 'string', false);
 	}
 
-	add('sourceId', 'number', false);
+	add('sourceId', 'string', false);
 	add('provider', 'string', false);
 
 	return { name, isDefault: true, fields };

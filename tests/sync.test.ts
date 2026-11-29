@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { TFile } from 'obsidian';
+import { makeTFile } from './helpers';
+import type { TFile } from 'obsidian';
 import { initFields } from '../src/fields';
 import { SyncEngine } from '../src/sync/SyncEngine';
 import type { RemoteDataMap } from '../src/types';
@@ -71,9 +72,9 @@ interface FakeEntry {
 
 function makeHarness(overrides: { noteIgnoreOverrides?: Record<string, string[]>; noteName?: string } = {}) {
 	const files = new Map<string, FakeEntry>();
-	const presetFile = new TFile('Templates/anime.preset.json');
+	const presetFile = makeTFile('Templates/anime.preset.json');
 	const activeNotePath = overrides.noteName ? `Content/Anime/${overrides.noteName}` : notePath;
-	const noteFile = new TFile(activeNotePath);
+	const noteFile = makeTFile(activeNotePath);
 	files.set(presetFile.path, { file: presetFile, content: JSON.stringify(preset) });
 	files.set(noteFile.path, { file: noteFile, content: noteText() });
 
@@ -106,7 +107,7 @@ function makeHarness(overrides: { noteIgnoreOverrides?: Record<string, string[]>
 	};
 
 	const remote: RemoteDataMap = new Map([
-		['21', { title: 'One Piece', progress: 1050, score: 86, myStatus: 'CURRENT', startedAt: { year: 2024, month: 3, day: 2 } }],
+		['21', { title: 'One Piece', progress: 1050, score: 86, myStatus: 'CURRENT', startedAt: '2024-03-02' }],
 	]);
 
 	return { engine: new SyncEngine(plugin as never), remote, files, noteFile };

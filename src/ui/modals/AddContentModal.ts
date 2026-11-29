@@ -36,7 +36,7 @@ export class AddContentModal extends SuggestModal<SearchResult> {
 			this.debounceTimer = window.setTimeout(() => {
 				void (async () => {
 					try {
-						resolve(await this.provider.search(query));
+						resolve(await this.provider.search(query, this.mediaType));
 					} catch (err) {
 						console.error('Babylon: Search failed', err);
 						new Notice(tr('search-error'));

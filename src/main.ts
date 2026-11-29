@@ -2,6 +2,7 @@ import { Modal, Notice, Plugin } from 'obsidian';
 import { BabylonSettingTab } from './settings/SettingsTab';
 import { ProviderRegistry } from './providers/registry';
 import { AnilistProvider } from './providers/anilist';
+import { OmdProvider } from './providers/omdb';
 import { ContentService } from './services/ContentService';
 import { AddContentModal } from './ui/modals/AddContentModal';
 import { AddFromListModal } from './ui/modals/AddFromListModal';
@@ -98,6 +99,7 @@ export default class BabylonPlugin extends Plugin {
 	registry = new ProviderRegistry();
 	contentService!: ContentService;
 	anilistProvider!: AnilistProvider;
+	omdbProvider!: OmdProvider;
 	private legacyFieldSelection: string[] = [];
 
 	async onload() {
@@ -112,6 +114,10 @@ export default class BabylonPlugin extends Plugin {
 		this.anilistProvider = new AnilistProvider();
 		await this.updateAnilistProvider();
 		this.registry.register(this.anilistProvider);
+
+		this.omdbProvider = new OmdProvider();
+		this.omdbProvider.setApiKey(this.settings.apiKeys.omdb);
+		this.registry.register(this.omdbProvider);
 
 		this.settingsTab = new BabylonSettingTab(this.app, this);
 		this.addSettingTab(this.settingsTab);
@@ -289,6 +295,10 @@ export default class BabylonPlugin extends Plugin {
 		const provider = this.registry.get(mediaSettings.provider);
 		if (!provider) {
 			new Notice(`Provider "${mediaSettings.provider}" not found.`);
+			return;
+		}
+		if (provider.isConfigured && !provider.isConfigured()) {
+			new Notice(tr('notice-provider-not-configured', { provider: tr(`provider-${provider.id}`) }));
 			return;
 		}
 

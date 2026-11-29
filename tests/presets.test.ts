@@ -1,11 +1,12 @@
 /* eslint-disable prefer-spread -- PresetFormatter#apply is a method, not Function#apply */
 import { describe, expect, it } from 'vitest';
-import { TFile } from 'obsidian';
+import { makeTFile } from './helpers';
 import { initFields } from '../src/fields';
 import { buildDefaultPreset } from '../src/presets/PresetFieldFactory';
 import { PresetFormatter } from '../src/presets/PresetFormatter';
 import { buildFrontmatter, resolveDetailsValue } from '../src/presets/PresetFrontmatter';
 import { renderPresetBody } from '../src/presets/PresetTemplate';
+import type { MediaDetails } from '../src/types';
 import type { MediaPreset } from '../src/presets/types';
 
 initFields();
@@ -13,7 +14,11 @@ initFields();
 const details = {
 	id: 21,
 	title: 'One Piece',
+	originalTitle: null,
 	year: 1999,
+	description: null,
+	studios: [],
+	siteUrl: null,
 	cover: 'https://example.com/cover.jpg',
 	genres: ['Action', 'Adventure'],
 	synonyms: ['OP'],
@@ -30,9 +35,9 @@ const details = {
 	notes: 'note: with colon',
 	repeat: 1,
 	progressVolumes: null,
-	sourceId: 21,
+	sourceId: '21',
 	provider: 'anilist',
-};
+} satisfies MediaDetails;
 
 function renamedPreset(): MediaPreset {
 	const base = buildDefaultPreset('anime');
@@ -131,8 +136,8 @@ describe('buildFrontmatter', () => {
 	});
 
 	it('resolves advanced score sub-values from flat keys and raw objects', () => {
-		expect(resolveDetailsValue({ advancedScore_story: 7.25 }, 'advancedScores.Story')).toBe(7.25);
-		expect(resolveDetailsValue({ advancedScores: { Story: 6.5 } }, 'advancedScores.Story')).toBe(6.5);
+		expect(resolveDetailsValue({ advancedScore_story: 7.25 } as never, 'advancedScores.Story')).toBe(7.25);
+		expect(resolveDetailsValue({ advancedScores: { Story: 6.5 } } as never, 'advancedScores.Story')).toBe(6.5);
 	});
 });
 
@@ -156,7 +161,7 @@ describe('renderPresetBody', () => {
 
 	const app = {
 		vault: {
-			getAbstractFileByPath: () => new TFile('Templates/anime.md'),
+			getAbstractFileByPath: () => makeTFile('Templates/anime.md'),
 			read: async () => template,
 		},
 	};
