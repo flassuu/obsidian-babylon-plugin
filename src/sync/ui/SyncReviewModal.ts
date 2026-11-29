@@ -4,7 +4,6 @@ import { tr } from '../../i18n';
 import { SyncEngine } from '../SyncEngine';
 import { NoteIgnoreStore } from '../NoteIgnoreStore';
 import type BabylonPlugin from '../../main';
-import { preserveReRenderState } from '../../utils/scroll';
 
 export interface SyncReviewResult {
 	applied: boolean;
@@ -41,17 +40,16 @@ export class SyncReviewModal extends Modal {
 	}
 
 	onOpen(): void {
+		this.contentEl.addClass('babylon-scope');
 		this.render();
 	}
 
+	// The list is built once on open. Every later interaction updates only the
+	// nodes it affects, so scroll position and keyboard focus survive.
 	private render(): void {
 		const { contentEl } = this;
-
-		// keep scroll position when toggling a note/field re-renders the list
-		preserveReRenderState(contentEl, () => {
-			contentEl.empty();
-			this.renderBody(contentEl);
-		});
+		contentEl.empty();
+		this.renderBody(contentEl);
 	}
 
 	private renderBody(contentEl: HTMLElement): void {
@@ -62,7 +60,7 @@ export class SyncReviewModal extends Modal {
 
 		const summaryEl = contentEl.createDiv({ cls: 'babylon-sync-summary' });
 		summaryEl.createEl('p', {
-			text: `Found ${this.changes.length} note(s) with changes`,
+			text: tr('sync-review-summary', { count: this.changes.length }),
 		});
 
 		const listEl = contentEl.createDiv({ cls: 'babylon-sync-list' });
@@ -78,7 +76,17 @@ export class SyncReviewModal extends Modal {
 			const allSelected = nc.changes.every((ch) =>
 				this.selected.has(`${nc.sourceId}::${ch.fieldKey}`),
 			);
+			const someSelected = nc.changes.some((ch) =>
+				this.selected.has(`${nc.sourceId}::${ch.fieldKey}`),
+			);
 			noteToggle.checked = allSelected;
+			noteToggle.indeterminate = someSelected && !allSelected;
+
+			// field list (collapsible); built once and toggled with a class
+			const fieldListEl = noteEl.createDiv({ cls: 'babylon-sync-fields' });
+			const isExpanded = this.expanded.has(nc.sourceId);
+			fieldListEl.toggleClass('is-hidden', !isExpanded);
+
 			noteToggle.addEventListener('change', () => {
 				for (const ch of nc.changes) {
 					const key = `${nc.sourceId}::${ch.fieldKey}`;
@@ -88,34 +96,40 @@ export class SyncReviewModal extends Modal {
 						this.selected.delete(key);
 					}
 				}
-				this.render();
+				noteToggle.indeterminate = false;
+				fieldListEl
+					.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')
+					.forEach((cb) => {
+						cb.checked = noteToggle.checked;
+					});
 			});
 
-			// expand/collapse arrow
-			const arrowSpan = headerEl.createSpan({ cls: 'babylon-sync-arrow' });
-			const isExpanded = this.expanded.has(nc.sourceId);
+			// expand/collapse header: a real button with aria-expanded
+			const toggleBtn = headerEl.createEl('button', {
+				cls: 'babylon-sync-note-toggle',
+				attr: { type: 'button', 'aria-expanded': String(isExpanded) },
+			});
+			const arrowSpan = toggleBtn.createSpan({ cls: 'babylon-sync-arrow' });
 			setIcon(arrowSpan, isExpanded ? 'chevron-down' : 'chevron-right');
-			arrowSpan.addEventListener('click', () => {
-				if (isExpanded) {
-					this.expanded.delete(nc.sourceId);
-				} else {
-					this.expanded.add(nc.sourceId);
-				}
-				this.render();
-			});
-
-			// note title
-			headerEl.createSpan({
-				text: `${nc.title} (${nc.changes.length} change(s))`,
+			toggleBtn.createSpan({
+				text: `${nc.title} (${tr('sync-note-changes', { count: nc.changes.length })})`,
 				cls: 'babylon-sync-note-title',
 			});
 
-			// field list (collapsible)
-			if (isExpanded) {
-				const fieldListEl = noteEl.createDiv({ cls: 'babylon-sync-fields' });
-				for (const ch of nc.changes) {
-					this.renderFieldRow(fieldListEl, nc.sourceId, ch);
+			toggleBtn.addEventListener('click', () => {
+				const open = !this.expanded.has(nc.sourceId);
+				if (open) {
+					this.expanded.add(nc.sourceId);
+				} else {
+					this.expanded.delete(nc.sourceId);
 				}
+				fieldListEl.toggleClass('is-hidden', !open);
+				setIcon(arrowSpan, open ? 'chevron-down' : 'chevron-right');
+				toggleBtn.setAttribute('aria-expanded', String(open));
+			});
+
+			for (const ch of nc.changes) {
+				this.renderFieldRow(fieldListEl, nc.sourceId, ch, noteToggle);
 			}
 		}
 
@@ -141,6 +155,7 @@ export class SyncReviewModal extends Modal {
 		container: HTMLElement,
 		sourceId: string,
 		change: SyncFieldChange,
+		noteToggle: HTMLInputElement,
 	): void {
 		const key = `${sourceId}::${change.fieldKey}`;
 		const isChecked = this.selected.has(key);
@@ -156,6 +171,7 @@ export class SyncReviewModal extends Modal {
 			} else {
 				this.selected.delete(key);
 			}
+			this.syncNoteCheckbox(noteToggle, container);
 		});
 
 		// field info - show the frontmatter property name as the label
@@ -173,10 +189,30 @@ export class SyncReviewModal extends Modal {
 		ignoreBtn.addEventListener('click', () => {
 			void this.ignoreStore.addIgnoredField(sourceId, change.fieldKey).then(() => {
 				this.selected.delete(key);
-				new Notice(`"${change.fieldKey}" ignored for this note. Manage ignores in settings.`);
-				this.render();
+				// remove only this row; the rest of the list keeps its state
+				row.remove();
+				this.syncNoteCheckbox(noteToggle, container);
+				new Notice(
+					tr('sync-field-ignored', { field: change.fieldKey }),
+				);
 			});
 		});
+	}
+
+	// keep the note-level checkbox in step with the rows still on screen
+	private syncNoteCheckbox(
+		noteToggle: HTMLInputElement,
+		fieldListEl: HTMLElement,
+	): void {
+		const boxes = fieldListEl.querySelectorAll<HTMLInputElement>(
+			'input[type="checkbox"]',
+		);
+		let checked = 0;
+		boxes.forEach((cb) => {
+			if (cb.checked) checked++;
+		});
+		noteToggle.checked = boxes.length > 0 && checked === boxes.length;
+		noteToggle.indeterminate = checked > 0 && checked < boxes.length;
 	}
 
 	private async applySelected(): Promise<void> {
