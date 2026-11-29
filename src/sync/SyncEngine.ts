@@ -1,9 +1,10 @@
 import { App, Notice, TFile } from 'obsidian';
-import type { MediaType } from '../types';
-import type { RemoteDataMap, RemoteEntryValues } from '../types';
+import type { MediaType, RemoteDataMap, RemoteEntryValues } from '../types';
 import { tr } from '../i18n';
-import type { SyncFieldChange, NoteSyncChange, SyncResult } from './types';
+import type { SyncFieldChange, NoteSyncChange, NotePushChange, SyncResult } from './types';
 import { NoteIgnoreStore } from './NoteIgnoreStore';
+import { SyncStore, makeSyncStatePath } from './SyncStore';
+import { coerceValue, valuesEqual, mergeField } from './merge';
 import {
 	loadPresets,
 	resolveActivePreset,
@@ -11,21 +12,29 @@ import {
 	PresetFormatter,
 	remoteKeyFor,
 	type FieldFormat,
+	type MediaPreset,
 } from '../presets';
-import { serializeYamlValue } from '../utils/yaml';
+import { readFrontmatter, applySurgicalFrontmatterUpdates } from '../utils/frontmatter';
 import type BabylonPlugin from '../main';
 
 const SOURCE_ID_RE = / - (\d+)\.md$/;
+
+// fields the two-way engine is allowed to write back to a provider
+const WRITABLE_KEYS = new Set([
+	'progress',
+	'score',
+	'myStatus',
+	'repeat',
+	'notes',
+	'progressVolumes',
+	'startedAt',
+	'completedAt',
+]);
 
 // filename fallback for notes created before sourceId was written to frontmatter
 export function extractSourceId(filename: string): string | null {
 	const m = filename.match(SOURCE_ID_RE);
 	return m?.[1] ?? null;
-}
-
-export function readFrontmatter(app: App, file: TFile): Record<string, unknown> {
-	const meta = app.metadataCache.getFileCache(file);
-	return meta?.frontmatter ?? {};
 }
 
 // frontmatter is the source of truth; the filename pattern is only a fallback
@@ -38,10 +47,9 @@ export function resolveSourceId(app: App, file: TFile): string | null {
 	return extractSourceId(file.name);
 }
 
+export { readFrontmatter } from '../utils/frontmatter';
 export type { RemoteEntryValues, RemoteDataMap } from '../types';
 
-// a field compared during sync: where the value lives remotely, where it is
-// stored in frontmatter, and how to format it before comparison.
 interface SyncTarget {
 	apiKey: string;
 	property: string;
@@ -54,107 +62,110 @@ export class SyncEngine {
 	private plugin: BabylonPlugin;
 	private ignoreStore: NoteIgnoreStore;
 	private formatter = new PresetFormatter();
+	private store: SyncStore;
 
 	constructor(plugin: BabylonPlugin) {
 		this.app = plugin.app;
 		this.plugin = plugin;
 		this.ignoreStore = new NoteIgnoreStore(plugin);
+		this.store = new SyncStore(this.app, makeSyncStatePath(plugin.settings.templateFolder));
 	}
 
-	async syncAll(
-		mediaType: MediaType,
-		remoteData: RemoteDataMap,
-	): Promise<SyncResult> {
-		const result: SyncResult = { mediaType, changes: [] };
+	// compare every note with the provider and classify each field as a pull,
+	// a push or a conflict.
+	async syncAll(mediaType: MediaType, remoteData: RemoteDataMap): Promise<SyncResult> {
+		const result: SyncResult = { mediaType, changes: [], pushes: [], conflicts: [] };
 
-		const targets = await this.loadEffectiveTargets(mediaType);
-		if (!targets || targets.length === 0) {
+		const preset = await this.loadActivePreset(mediaType);
+		const targets = preset ? this.toTargets(preset) : [];
+		if (targets.length === 0) {
 			new Notice(tr('sync-nothing'));
 			return result;
 		}
 
-		this.debug(`syncAll: ${targets.length} enabled`, targets.map(t => t.apiKey));
-
 		const mediaSettings = this.plugin.settings.media[mediaType];
 		const folder = mediaSettings?.folder || `Content/${mediaType.charAt(0).toUpperCase() + mediaType.slice(1)}`;
 		const notes = this.scanFolder(folder);
-		this.debug(`syncAll: ${notes.size} notes, ${remoteData.size} remote`);
-
-		// process scalar fields first, the whole advancedScores object last
-		const scalarTargets = targets.filter((t) => t.apiKey !== 'advancedScores');
-		const advTarget = targets.find((t) => t.apiKey === 'advancedScores');
 
 		for (const [sourceId, file] of notes) {
 			const remote = remoteData.get(sourceId);
-			if (!remote) {
-				this.debug(`syncAll: no remote for ${sourceId} (${file.path})`);
-				continue;
-			}
+			if (!remote) continue;
 
 			const fm = readFrontmatter(this.app, file);
-			if (Object.keys(fm).length === 0) {
-				this.debug(`syncAll: empty fm for ${file.path}`);
-			}
 			const ignoredFields = this.ignoreStore.getIgnoredFields(sourceId);
+			const base = await this.store.getBase(mediaType, sourceId);
 
-			const changes: SyncFieldChange[] = [];
+			const pulls: SyncFieldChange[] = [];
+			const pushes: SyncFieldChange[] = [];
+			const conflicts: SyncFieldChange[] = [];
+			const agreedBase: RemoteEntryValues = {};
 
-			this.debug('cmp', `${file.name} remote keys:`, Object.keys(remote));
-
-			for (const target of scalarTargets) {
-				if (ignoredFields.includes(target.apiKey)) {
-					this.debug('cmp', `SKIP ${target.apiKey} (ignored)`);
-					continue;
-				}
+			for (const target of targets) {
+				if (ignoredFields.includes(target.apiKey)) continue;
 
 				const localRaw = resolveFrontmatterValue(fm, target.property, target.apiKey);
 				const remoteRaw = remote[target.apiKey] ?? null;
 
-				this.debug('cmp', `RAW ${target.apiKey}: localRaw=${localRaw} remoteRaw=${remoteRaw} type=${target.type} prop=${target.property}`);
-
-				// local files already hold formatted values, so format the remote
-				// side the same way before comparing
 				const formatted = this.formatter.apply(remoteRaw, target.format);
-				const localVal = this.coerceValue(localRaw, target.type);
-				const remoteVal = this.coerceValue(formatted, target.type);
+				const localVal = coerceValue(localRaw, target.type);
+				const remoteVal = coerceValue(formatted, target.type);
+				const baseRaw = base[target.apiKey];
+				const baseVal = baseRaw === undefined ? undefined : coerceValue(baseRaw, target.type);
 
-				const eq = this.valuesEqual(localVal, remoteVal, target.type);
-				this.debug('cmp', `${file.name} ${target.apiKey}: L=${localVal} R=${remoteVal} ${eq?'eq':'DIFF'}`);
+				const decision = mergeField(baseVal, localVal, remoteVal, target.type);
+				const change: SyncFieldChange = {
+					fieldKey: target.apiKey,
+					propertyName: target.property,
+					localValue: localVal,
+					remoteValue: remoteVal,
+				};
 
-				if (!eq) {
-					changes.push({
-						fieldKey: target.apiKey,
-						propertyName: target.property,
-						localValue: localVal,
-						remoteValue: remoteVal,
-					});
+				switch (decision) {
+					case 'pull':
+						pulls.push(change);
+						break;
+					case 'push':
+						pushes.push(change);
+						break;
+					case 'conflict':
+						conflicts.push(change);
+						break;
+					case 'equal':
+						agreedBase[target.apiKey] = remoteVal;
+						break;
 				}
 			}
 
-			if (advTarget) {
-				this.collectAdvancedScoreChanges(changes, fm, remote, ignoredFields, advTarget.property);
+			const title = (fm['title'] as string) ?? file.basename;
+			if (pulls.length > 0) {
+				result.changes.push({ mediaType, sourceId, title, filePath: file.path, changes: pulls });
 			}
-
-			if (changes.length > 0) {
-				const title = (fm['title'] as string) ?? file.basename;
-				result.changes.push({
-					sourceId,
-					title,
-					filePath: file.path,
-					changes,
-				});
-				this.debug(`syncAll: ${changes.length} changes for ${title}`);
+			if (pushes.length > 0) {
+				result.pushes.push({ mediaType, sourceId, title, filePath: file.path, changes: pushes });
+			}
+			if (conflicts.length > 0) {
+				result.conflicts.push({ mediaType, sourceId, title, filePath: file.path, changes: conflicts });
+			}
+			if (Object.keys(agreedBase).length > 0) {
+				await this.store.updateBase(mediaType, sourceId, agreedBase);
 			}
 		}
 
-		this.debug(`syncAll: ${result.changes.length} notes with changes`);
 		return result;
 	}
 
-	private debug(...args: unknown[]): void {
-		console.warn('[Babylon]', ...args);
+	private toTargets(preset: MediaPreset): SyncTarget[] {
+		return preset.fields
+			.filter((f) => f.sync)
+			.map((f) => ({
+				apiKey: remoteKeyFor(f.apiKey),
+				property: f.property,
+				type: f.type,
+				format: f.format,
+			}));
 	}
 
+	// write pulled values into the notes and remember the new merge base
 	async applyChanges(changes: NoteSyncChange[]): Promise<void> {
 		for (const noteChange of changes) {
 			const file = this.app.vault.getAbstractFileByPath(noteChange.filePath);
@@ -162,57 +173,142 @@ export class SyncEngine {
 
 			const fm = readFrontmatter(this.app, file);
 			const updates: Record<string, string | number | boolean | null> = {};
+			const baseUpdate: RemoteEntryValues = {};
 
 			for (const change of noteChange.changes) {
-				// propertyName already carries the target frontmatter key; clean up
-				// the old key when a field was renamed
 				updates[change.propertyName] = change.remoteValue;
+				baseUpdate[change.fieldKey] = change.remoteValue;
 				if (change.propertyName !== change.fieldKey && fm[change.fieldKey] !== undefined) {
 					updates[change.fieldKey] = null;
 				}
 			}
 
 			updates['lastSyncAt'] = new Date().toISOString();
-
 			await applySurgicalFrontmatterUpdates(this.app, file, updates);
+			await this.store.updateBase(noteChange.mediaType, noteChange.sourceId, baseUpdate);
 		}
 	}
 
-	async applyNoteChanges(
-		file: TFile,
-		changes: SyncFieldChange[],
-	): Promise<void> {
-		const fm = readFrontmatter(this.app, file);
-		const updates: Record<string, string | number | boolean | null> = {};
+	// enqueue the selected writes and try to flush them immediately
+	async applyPushes(pushes: NotePushChange[]): Promise<void> {
+		for (const note of pushes) {
+			const preset = await this.loadActivePreset(note.mediaType);
+			const values = this.valuesForPush(preset, note);
+			if (Object.keys(values).length === 0) continue;
+			await this.store.enqueue(note.mediaType, note.sourceId, values);
+		}
+		await this.flushQueue();
+	}
 
-		for (const change of changes) {
-			updates[change.propertyName] = change.remoteValue;
-			if (change.propertyName !== change.fieldKey && fm[change.fieldKey] !== undefined) {
-				updates[change.fieldKey] = null;
+	// push arbitrary frontmatter values for one note (used by the form editor)
+	async pushValues(
+		mediaType: MediaType,
+		sourceId: string,
+		updates: Record<string, string | number | boolean | null>,
+	): Promise<void> {
+		const preset = await this.loadActivePreset(mediaType);
+		if (!preset) return;
+		const values: RemoteEntryValues = {};
+		for (const field of preset.fields) {
+			if (!field.sync) continue;
+			const remoteKey = remoteKeyFor(field.apiKey);
+			if (!WRITABLE_KEYS.has(remoteKey) && !remoteKey.startsWith('advancedScores.')) continue;
+			if (!(field.property in updates)) continue;
+			const raw = updates[field.property];
+			if (raw === null || raw === undefined || raw === '') continue;
+			const inverted = this.formatter.invert(raw, field.format);
+			if (inverted === null || typeof inverted === 'boolean') continue;
+			values[remoteKey] = inverted;
+		}
+		if (Object.keys(values).length === 0) return;
+		await this.store.enqueue(mediaType, sourceId, values);
+		await this.flushQueue(mediaType);
+	}
+
+	// run pending writes for a media type (or everything)
+	async flushQueue(mediaType?: MediaType): Promise<number> {
+		const pending = await this.store.listQueue(mediaType);
+		if (pending.length === 0) return 0;
+		let written = 0;
+
+		for (const entry of pending) {
+			const provider = this.providerForType(entry.mediaType);
+			const write = provider?.listWrite;
+			if (!write || !write.isConfigured(this.plugin.settings)) continue;
+			try {
+				await write.saveEntry(this.app, this.plugin.settings, entry.sourceId, entry.values);
+				// base lives in the note's (formatted) value space, so record what
+				// the note currently holds rather than the raw provider payload
+				await this.updateBaseFromNote(entry.mediaType, entry.sourceId, Object.keys(entry.values));
+				await this.store.remove(entry.mediaType, entry.sourceId);
+				written += 1;
+			} catch (err) {
+				const message = err instanceof Error ? err.message : String(err);
+				await this.store.markFailed(entry.mediaType, entry.sourceId, message);
+				console.error('Babylon: write-back failed', entry.sourceId, err);
 			}
 		}
-
-		updates['lastSyncAt'] = new Date().toISOString();
-		await applySurgicalFrontmatterUpdates(this.app, file, updates);
+		return written;
 	}
 
-	// resolve the sync field list: active preset first, legacy field map as fallback
-	private async loadEffectiveTargets(mediaType: MediaType): Promise<SyncTarget[] | null> {
-		const presetPath = `${this.plugin.settings.templateFolder}/${makePresetPath(mediaType)}`;
-		const collection = await loadPresets(this.app, presetPath);
-		const preset = resolveActivePreset(collection);
-		if (preset) {
-			return preset.fields
-				.filter((f) => f.sync)
-				.map((f) => ({
-					apiKey: remoteKeyFor(f.apiKey),
-					property: f.property,
-					type: f.type,
-					format: f.format,
-				}));
-		}
+	// after a successful push, record the note's local values as the merge base
+	private async updateBaseFromNote(
+		mediaType: MediaType,
+		sourceId: string,
+		remoteKeys: string[],
+	): Promise<void> {
+		const preset = await this.loadActivePreset(mediaType);
+		if (!preset) return;
+		const mediaSettings = this.plugin.settings.media[mediaType];
+		const folder = mediaSettings?.folder || `Content/${mediaType.charAt(0).toUpperCase() + mediaType.slice(1)}`;
+		const file = this.scanFolder(folder).get(sourceId);
+		if (!file) return;
 
-		return null;
+		const fm = readFrontmatter(this.app, file);
+		const base: RemoteEntryValues = {};
+		for (const field of preset.fields) {
+			const key = remoteKeyFor(field.apiKey);
+			if (!remoteKeys.includes(key)) continue;
+			const local = resolveFrontmatterValue(fm, field.property, field.apiKey);
+			const value = coerceValue(local, field.type);
+			if (value !== null) base[key] = value;
+		}
+		if (Object.keys(base).length > 0) {
+			await this.store.updateBase(mediaType, sourceId, base);
+		}
+	}
+
+	async pendingCount(mediaType?: MediaType): Promise<number> {
+		return this.store.pendingCount(mediaType);
+	}
+
+	private valuesForPush(preset: MediaPreset | null, note: NotePushChange): RemoteEntryValues {
+		const values: RemoteEntryValues = {};
+		if (!preset) return values;
+		for (const change of note.changes) {
+			const remoteKey = change.fieldKey;
+			if (!WRITABLE_KEYS.has(remoteKey) && !remoteKey.startsWith('advancedScores.')) continue;
+			const field = preset.fields.find(
+				(f) => remoteKeyFor(f.apiKey) === remoteKey || f.property === change.propertyName,
+			);
+			const inverted = this.formatter.invert(change.localValue, field?.format);
+			if (inverted === null || typeof inverted === 'boolean') continue;
+			values[remoteKey] = inverted;
+		}
+		return values;
+	}
+
+	private providerForType(mediaType: MediaType) {
+		const id = this.plugin.settings.media[mediaType]?.provider;
+		if (!id) return null;
+		const registry = this.plugin.registry;
+		return registry ? registry.get(id) : null;
+	}
+
+	private async loadActivePreset(mediaType: MediaType): Promise<MediaPreset | null> {
+		const path = `${this.plugin.settings.templateFolder}/${makePresetPath(mediaType)}`;
+		const collection = await loadPresets(this.app, path);
+		return resolveActivePreset(collection);
 	}
 
 	private scanFolder(folder: string): Map<string, TFile> {
@@ -224,80 +320,6 @@ export class SyncEngine {
 			if (sourceId) result.set(sourceId, file);
 		}
 		return result;
-	}
-
-	// expand the whole advancedScores object into individual sub-field changes
-	// (legacy field-map mode - presets model sub-fields as individual entries)
-	private collectAdvancedScoreChanges(
-		changes: SyncFieldChange[],
-		fm: Record<string, unknown>,
-		remote: RemoteEntryValues,
-		ignoredFields: string[],
-		property: string,
-	): void {
-		for (const [remoteKey, remoteRaw] of Object.entries(remote)) {
-			if (!remoteKey.startsWith('advancedScores.')) continue;
-			if (ignoredFields.includes(remoteKey)) continue;
-			const subKey = remoteKey.slice('advancedScores.'.length);
-			if (fm[subKey] === undefined) continue;
-
-			const localVal = this.coerceValue(fm[subKey] as string | number | boolean | null | undefined, 'number');
-			const remoteVal = this.coerceValue(remoteRaw, 'number');
-			const eq = this.valuesEqual(localVal, remoteVal, 'number');
-			this.debug('ascore', `${subKey}: L=${localVal} R=${remoteVal} ${eq?'eq':'DIFF'}`);
-			if (!eq) {
-				changes.push({
-					fieldKey: remoteKey,
-					propertyName: subKey,
-					localValue: localVal,
-					remoteValue: remoteVal,
-				});
-			}
-		}
-	}
-
-	private coerceValue(
-		val: string | number | boolean | null | undefined,
-		type: string,
-	): string | number | null {
-		if (val === null || val === undefined) return null;
-		if (type === 'number') {
-			const n = Number(val);
-			return isNaN(n) ? null : n;
-		}
-		if (type === 'boolean') return val ? 'true' : 'false';
-		if (type === 'date') {
-			if (typeof val === 'object' && !Array.isArray(val)) {
-				if ('getFullYear' in (val as Record<string, unknown>)) {
-					const dt = val as Date;
-					const y = dt.getFullYear();
-					const mo = dt.getMonth() + 1;
-					const da = dt.getDate();
-					return y > 0 ? `${y}-${String(mo).padStart(2, '0')}-${String(da).padStart(2, '0')}` : null;
-				}
-				const ymd = val as { year?: number; month?: number; day?: number };
-				const y = ymd.year ?? 0;
-				const mo = ymd.month ?? 0;
-				const da = ymd.day ?? 0;
-				return y > 0 ? `${y}-${String(mo).padStart(2, '0')}-${String(da).padStart(2, '0')}` : null;
-			}
-			return String(val);
-		}
-		return String(val);
-	}
-
-	private valuesEqual(
-		a: string | number | null,
-		b: string | number | null,
-		type: string,
-	): boolean {
-		if (a === b) return true;
-		if (a === null && b === null) return true;
-		if (a === null || b === null) return false;
-		if (type === 'number') {
-			return Math.abs(Number(a) - Number(b)) < 0.01;
-		}
-		return String(a).toLowerCase() === String(b).toLowerCase();
 	}
 }
 
@@ -337,60 +359,4 @@ function getNestedValue(obj: Record<string, unknown>, path: string): unknown {
 	return current;
 }
 
-// Surgical frontmatter editor: updates only the specific lines that changed,
-// preserving all existing formatting (quotes, comments, array layout, etc.).
-async function applySurgicalFrontmatterUpdates(
-	app: App,
-	file: TFile,
-	updates: Record<string, string | number | boolean | null>,
-): Promise<void> {
-	let content: string;
-	try {
-		content = await app.vault.read(file);
-	} catch (err) {
-		console.error('[Babylon] applySurgical: failed to read', file.path, err);
-		return;
-	}
-
-	const fmMatch = content.match(/^---\n([\s\S]*?)\n---\n/);
-	if (!fmMatch) {
-		console.warn('[Babylon] applySurgical: no frontmatter in', file.path);
-		return;
-	}
-
-	const rawFm = fmMatch[1]!;
-	const body = content.slice(fmMatch[0].length);
-
-	const lines = rawFm.split('\n');
-
-	for (const [key, val] of Object.entries(updates)) {
-		const lineIdx = findTopLevelKeyLine(lines, key);
-		const serialized = serializeYamlValue(key, val);
-
-		if (lineIdx !== -1) {
-			lines[lineIdx] = serialized;
-		} else {
-			lines.push(serialized);
-		}
-	}
-
-	const newFm = lines.join('\n');
-	const newContent = '---\n' + newFm + '\n---\n' + body;
-
-	try {
-		await app.vault.modify(file, newContent);
-		console.debug('[Babylon] applySurgical: wrote updates to', file.path, Object.keys(updates));
-	} catch (err) {
-		console.error('[Babylon] applySurgical: failed to write', file.path, err);
-	}
-}
-
-// Find the line index of a top-level key, skipping indented children.
-function findTopLevelKeyLine(lines: string[], key: string): number {
-	for (let i = 0; i < lines.length; i++) {
-		const line = lines[i]!;
-		const m = line.match(/^(\w+):/);
-		if (m && m[1] === key) return i;
-	}
-	return -1;
-}
+export { valuesEqual };

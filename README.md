@@ -1,6 +1,6 @@
 # Babylon
 
-**Babylon** is an Obsidian plugin that builds a media library inside your vault. It searches AniList, creates notes from visual presets, and syncs your progress one way into frontmatter.
+**Babylon** is an Obsidian plugin that builds a media library inside your vault. It searches AniList, creates notes from visual presets, and keeps your progress in two-way sync with AniList.
 
 ## Features
 
@@ -9,7 +9,10 @@
 - **AniList provider** — search anime, fetch full details, and add notes from a preset.
 - **OMDb provider** — search and add movies and series (API key required).
 - **Preset system** — a visual note builder: define which fields a note has, their names, order, formatting, and sync behavior without editing templates by hand.
-- **One-way sync** — pull AniList progress, scores, dates and notes into frontmatter with a batch review modal, per-note ignore lists, and surgical updates that preserve quoting, arrays, and comments.
+- **Form editor** — a themed metadata window with a cover and banner header, widgets per field type and rating stars; opens after adding content and from **Babylon: Edit metadata**.
+- **Two-way sync** — pull AniList progress into frontmatter and write local edits back to AniList with a three-way merge, a pending write queue and a review modal for pulls, pushes and conflicts.
+- **Tabbed settings** — General, Anime, Movies & Series, Games, Books and Manga, built once and switched without scroll jumps.
+- **Banner / cover** — `babylon-banner` and `babylon-cover` code blocks render an image from a frontmatter property.
 - **Add from AniList** — browse and import your personal list in one flow.
 - **OAuth flow** — token-based authorization with a test connection showing your username, entry count, episodes watched, and mean score.
 - **Templates** — optional `.md` body templates per preset using the preset property names as placeholders.
@@ -23,7 +26,7 @@
 
 ## Status
 
-Version 1.0: anime via AniList and movies/series via OMDb work end to end (search, note creation from presets, one-way sync). Games and books are registered media types without providers yet.
+Version 1.1: anime via AniList and movies/series via OMDb work end to end (search, note creation from presets, form editing, two-way sync for AniList). Games, books and manga are registered media types without providers yet.
 
 ## Install
 
@@ -35,9 +38,10 @@ For AniList setup see the [Getting Started](https://github.com/flassuu/obsidian-
 
 1. Run **Babylon: Add content** from the command palette.
 2. Pick a media type (e.g. Anime or Movie) and search for a title.
-3. Select a result — a note is created from the active preset.
-4. Run **Babylon: Add from AniList** to import your personal list.
-5. Run **Babylon: Sync** to pull changes into your notes.
+3. Select a result — a note is created from the active preset and the metadata form opens.
+4. Run **Babylon: Edit metadata** on any note to adjust its fields.
+5. Run **Babylon: Add from AniList** to import your personal list.
+6. Run **Babylon: Sync AniList** to pull changes and write local edits back.
 
 ## Development
 
@@ -60,11 +64,12 @@ obsidian-babylon-plugin/
 │   ├── settings/                # Settings tab, sections, UI helpers
 │   ├── fields/                  # Field registry and definitions
 │   ├── presets/                 # Preset model, storage, rendering, editor
-│   ├── providers/               # AniList and OMDb adapters
+│   ├── providers/               # AniList (read + write) and OMDb adapters
+│   ├── rendering/               # Banner / cover code blocks
 │   ├── services/                # Note creation
-│   ├── sync/                    # Sync engine and review modal
-│   ├── ui/                      # Modals
-│   └── utils/                   # YAML, sanitize, fetcher, date, scroll
+│   ├── sync/                    # Two-way engine, merge, store, review modal
+│   ├── ui/                      # Modals and the form editor
+│   └── utils/                   # YAML, frontmatter, sanitize, fetcher, date, scroll
 ├── tests/                       # Vitest suite and Obsidian stub
 ├── styles.css
 ├── manifest.json

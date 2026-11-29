@@ -1,6 +1,6 @@
 import type { App } from 'obsidian';
 
-export type MediaType = 'anime' | 'movie' | 'series' | 'game' | 'book';
+export type MediaType = 'anime' | 'manga' | 'movie' | 'series' | 'game' | 'book';
 
 export type ProviderId = 'anilist' | 'omdb' | 'steam' | 'rawg' | 'howlongtobeat' | 'openlibrary' | 'googlebooks';
 
@@ -61,6 +61,19 @@ export interface ListSyncAdapter {
 	fetchSingle(app: App, settings: BabylonSettings, sourceId: string): Promise<RemoteDataMap>;
 }
 
+// optional provider capability: write a tracked entry back. Two-way sync is
+// only possible for providers that expose this (AniList today).
+export interface ListWriteAdapter {
+	isConfigured(settings: BabylonSettings): boolean;
+	// push the given canonical values (same keys the list adapter returns)
+	saveEntry(
+		app: App,
+		settings: BabylonSettings,
+		sourceId: string,
+		values: RemoteEntryValues,
+	): Promise<void>;
+}
+
 export interface MediaDetails {
 	title: string;
 	originalTitle: string | null;
@@ -88,4 +101,6 @@ export interface ContentProvider {
 	isConfigured?(): boolean;
 	// providers that can sync the user's own list expose this adapter
 	listSync?: ListSyncAdapter;
+	// providers that accept write-back expose this adapter (two-way sync)
+	listWrite?: ListWriteAdapter;
 }

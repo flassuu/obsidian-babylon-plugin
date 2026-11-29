@@ -3,9 +3,13 @@
 // .setting-items). No <details>/<summary>: open state is driven only by a
 // CSS class, so header clicks never fold unless we wire them explicitly.
 
+import { setIcon } from 'obsidian';
+
 export interface CollapsibleConfig {
 	title: string;
 	desc?: string;
+	// optional Lucide icon shown before the title
+	icon?: string;
 	defaultOpen?: boolean;
 	// stable id used to preserve open state across settings re-renders
 	key?: string;
@@ -13,8 +17,8 @@ export interface CollapsibleConfig {
 	level?: number;
 	// optional right-side header control (toggle / buttons)
 	headerControl?: (controls: HTMLElement) => void;
-	// when false the header is a plain heading: clicking it never folds/unfolds,
-	// open state is driven only via setOpen() (e.g. by an enable toggle)
+	// when false the header is a plain heading: clicking it never folds/unfolds
+	// and no chevron is shown (e.g. a media-type switch or a single control row)
 	toggleable?: boolean;
 }
 
@@ -23,6 +27,8 @@ export interface CollapsibleSection {
 	body: HTMLElement;
 	setOpen(open: boolean): void;
 	isOpen(): boolean;
+	// switch foldability at runtime: off hides the chevron and folds the card
+	setFoldable(foldable: boolean): void;
 }
 
 export function createCollapsible(
@@ -34,27 +40,33 @@ export function createCollapsible(
 	});
 	if (config.key) group.dataset.collapseKey = config.key;
 
-	const foldable = config.toggleable !== false;
-	const header = group.createDiv({
-		cls: 'setting-item setting-item-heading babylon-collapsible-header'
-			+ (foldable ? '' : ' mod-static'),
-		attr: foldable ? { role: 'button', tabindex: '0' } : {},
-	});
+	let foldable = config.toggleable !== false;
 
-	const name = header.createDiv({ cls: 'setting-item-name' });
-	name.createSpan({ text: config.title });
+	const header = group.createDiv({ cls: 'babylon-collapsible-header' });
+
+	// title block: icon + title on one line, description below
+	const name = header.createDiv({ cls: 'babylon-collapsible-name' });
+	const titleRow = name.createDiv({ cls: 'babylon-collapsible-title' });
+	if (config.icon) {
+		const iconEl = titleRow.createSpan({ cls: 'babylon-collapsible-icon' });
+		setIcon(iconEl, config.icon);
+	}
+	titleRow.createSpan({ cls: 'babylon-collapsible-title-text', text: config.title });
 	if (config.desc) {
 		name.createDiv({ text: config.desc, cls: 'babylon-collapsible-desc' });
 	}
 
-	if (config.headerControl) {
-		const controls = header.createDiv({
-			cls: 'setting-item-control babylon-collapsible-controls',
-		});
-		config.headerControl(controls);
-		// interactive controls must not fold the group when clicked
-		controls.addEventListener('click', (e) => e.stopPropagation());
-	}
+	// right-side group: [toggle/dropdown] then [chevron], so the chevron always
+	// sits after the control, at the far right of the header
+	const controls = header.createDiv({ cls: 'babylon-collapsible-controls' });
+	if (config.headerControl) config.headerControl(controls);
+	// interactive controls must not fold the group when clicked
+	controls.addEventListener('click', (e) => e.stopPropagation());
+
+	const chevron = controls.createSpan({ cls: 'babylon-collapsible-chevron' });
+	setIcon(chevron, 'chevron-right');
+	chevron.setAttribute('role', 'button');
+	chevron.tabIndex = 0;
 
 	// empty search slot - present in native Obsidian groups too
 	group.createDiv({ cls: 'setting-group-search', attr: { tabindex: '-1' } });
@@ -65,27 +77,58 @@ export function createCollapsible(
 		group.toggleClass('is-open', open);
 		if (foldable) header.setAttribute('aria-expanded', String(open));
 	};
-	applyState(config.defaultOpen ?? false);
 
-	// foldable groups fold on click and on Enter/Space; toggle-driven groups
-	// stay static and follow their header control instead
-	if (foldable) {
-		const toggle = (): void => applyState(!group.classList.contains('is-open'));
-		header.addEventListener('click', toggle);
-		header.addEventListener('keydown', (event) => {
-			// only the header itself: keys typed inside a header control must pass through
-			if (event.target !== header) return;
-			if (event.key !== 'Enter' && event.key !== ' ') return;
-			event.preventDefault();
-			toggle();
-		});
-	}
+	const toggle = (): void => {
+		if (!foldable) return;
+		applyState(!group.classList.contains('is-open'));
+	};
+
+	chevron.addEventListener('click', (event) => {
+		event.stopPropagation();
+		toggle();
+	});
+	chevron.addEventListener('keydown', (event) => {
+		if (event.key !== 'Enter' && event.key !== ' ') return;
+		event.preventDefault();
+		event.stopPropagation();
+		toggle();
+	});
+
+	// foldable groups fold on click and on Enter/Space
+	header.addEventListener('click', () => toggle());
+	header.addEventListener('keydown', (event) => {
+		// only the header itself: keys typed inside a header control must pass through
+		if (event.target !== header) return;
+		if (event.key !== 'Enter' && event.key !== ' ') return;
+		event.preventDefault();
+		toggle();
+	});
+
+	const applyFoldable = (on: boolean): void => {
+		foldable = on;
+		group.toggleClass('is-foldable', on);
+		header.toggleClass('mod-static', !on);
+		chevron.toggleClass('babylon-hidden', !on);
+		if (on) {
+			header.setAttribute('role', 'button');
+			header.tabIndex = 0;
+		} else {
+			header.removeAttribute('role');
+			header.removeAttribute('tabindex');
+			header.removeAttribute('aria-expanded');
+			applyState(false);
+		}
+	};
+
+	applyState(config.defaultOpen ?? false);
+	applyFoldable(config.toggleable !== false);
 
 	return {
 		details: group,
 		body,
 		setOpen: applyState,
 		isOpen: () => group.classList.contains('is-open'),
+		setFoldable: applyFoldable,
 	};
 }
 

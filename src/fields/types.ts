@@ -8,6 +8,20 @@ export interface FieldCategory {
 
 export type ObsidianFormat = 'text' | 'number' | 'checkbox' | 'date' | 'datetime' | 'list';
 
+// How the form editor renders a field. `auto` (or unset) derives the widget
+// from the value type; the explicit values let a preset pick a richer control
+// (a textarea for descriptions, a rating for scores).
+export type FieldWidget = 'auto' | 'text' | 'textarea' | 'number' | 'rating' | 'select' | 'list' | 'date' | 'checkbox';
+
+export interface RatingConfig {
+	// highest value of the scale (e.g. 10, 100, 5)
+	scale?: number;
+	// smallest step between values
+	step?: number;
+	// stars are drawn in addition to the number input
+	style?: 'stars' | 'number';
+}
+
 const FORMAT_FROM_TYPE: Record<string, ObsidianFormat> = {
 	string: 'text',
 	number: 'number',
@@ -27,6 +41,10 @@ export interface FieldDefinition {
 	category: string;
 	type: 'string' | 'number' | 'array' | 'date' | 'boolean' | 'object';
 	format?: ObsidianFormat;
+	widget?: FieldWidget;
+	rating?: RatingConfig;
+	// fixed options for a `select` widget (raw value -> labelKey)
+	options?: string[];
 	personal: boolean;
 	advanced?: boolean;
 	provider?: ProviderId;

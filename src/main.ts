@@ -6,13 +6,15 @@ import { OmdProvider } from './providers/omdb';
 import { ContentService } from './services/ContentService';
 import { AddContentModal } from './ui/modals/AddContentModal';
 import { AddFromListModal } from './ui/modals/AddFromListModal';
+import { MediaFormModal } from './ui/form/MediaFormModal';
+import { registerImageBlocks } from './rendering/images';
 import { setLocale, tr } from './i18n';
 import { DEFAULT_SETTINGS, migrateSettings, collectLegacyFieldSelection } from './settings/defaults';
 import type { BabylonSettings, ContentProvider, MediaType } from './types';
 import { initFields } from './fields';
 import { getFields } from './fields/FieldRegistry';
 import { SyncEngine, resolveSourceId } from './sync';
-import type { NoteSyncChange } from './sync';
+import type { NoteSyncChange, NotePushChange, NoteConflict } from './sync';
 import { SyncReviewModal } from './sync/ui/SyncReviewModal';
 import {
 	loadPresets,
@@ -26,6 +28,7 @@ import {
 
 const TYPE_ICONS: Record<MediaType, string> = {
 	anime: 'tv',
+	manga: 'book-open',
 	movie: 'film',
 	series: 'clapperboard',
 	game: 'gamepad-2',
@@ -139,6 +142,7 @@ export default class BabylonPlugin extends Plugin {
 
 		this.settingsTab = new BabylonSettingTab(this.app, this);
 		this.addSettingTab(this.settingsTab);
+		registerImageBlocks(this);
 
 		this.addRibbonIcon('library', 'Babylon: Add content', () => {
 			this.pickTypeAndAdd();
@@ -164,6 +168,20 @@ export default class BabylonPlugin extends Plugin {
 				if (!file) return false;
 				if (checking) return true;
 				void this.runSyncSingle(file);
+				return true;
+			},
+		});
+
+		this.addCommand({
+			id: 'edit-metadata',
+			name: tr('edit-metadata'),
+			checkCallback: (checking) => {
+				const file = this.app.workspace.getActiveFile();
+				if (!file) return false;
+				const type = this.resolveMediaTypeForPath(file.path);
+				if (!type) return false;
+				if (checking) return true;
+				this.openMetadataForm(file, type);
 				return true;
 			},
 		});
@@ -296,10 +314,31 @@ export default class BabylonPlugin extends Plugin {
 				new Notice(tr('notice-details-failed'));
 				return;
 			}
-			await this.contentService.createNote(type, details, this.settings);
+			const file = await this.contentService.createNote(type, details, this.settings);
+			if (file) this.openMetadataForm(file, type);
 		} catch (err) {
 			console.error('Babylon: Error creating note', err);
 			new Notice(tr('create-note-error'));
+		}
+	}
+
+	private openMetadataForm(file: import('obsidian').TFile, type: MediaType): void {
+		new MediaFormModal(this, file, type).open();
+	}
+
+	// write edited personal fields back to the provider (two-way sync)
+	async pushFormChanges(
+		type: MediaType,
+		sourceId: string,
+		updates: Record<string, string | number | boolean | null>,
+	): Promise<void> {
+		const provider = this.providerForType(type);
+		if (!provider?.listWrite || !provider.listWrite.isConfigured(this.settings)) return;
+		try {
+			const engine = new SyncEngine(this);
+			await engine.pushValues(type, sourceId, updates);
+		} catch (err) {
+			console.error('Babylon: write-back failed', err);
 		}
 	}
 
@@ -389,7 +428,15 @@ export default class BabylonPlugin extends Plugin {
 		new Notice(tr('sync-in-progress'));
 		try {
 			const engine = new SyncEngine(this);
-			const changes: NoteSyncChange[] = [];
+
+			// flush writes queued by the form editor or a previous failed run
+			const written = await engine.flushQueue();
+			if (written > 0) new Notice(tr('sync-push-success'));
+
+			const pulls: NoteSyncChange[] = [];
+			const pushes: NotePushChange[] = [];
+			const conflicts: NoteConflict[] = [];
+
 			for (const type of types) {
 				const provider = this.providerForType(type);
 				const adapter = provider?.listSync;
@@ -400,13 +447,16 @@ export default class BabylonPlugin extends Plugin {
 				}
 				const remoteData = await adapter.fetchAll(this.app, this.settings);
 				const result = await engine.syncAll(type, remoteData);
-				changes.push(...result.changes);
+				pulls.push(...result.changes);
+				pushes.push(...result.pushes);
+				conflicts.push(...result.conflicts);
 			}
-			if (changes.length === 0) {
+
+			if (pulls.length === 0 && pushes.length === 0 && conflicts.length === 0) {
 				new Notice(tr('sync-nothing'));
 				return;
 			}
-			new SyncReviewModal(this, changes).open();
+			new SyncReviewModal(this, pulls, pushes, conflicts).open();
 		} catch (err) {
 			console.error('Babylon: Sync failed', err);
 			new Notice(tr('sync-error'));
@@ -443,10 +493,10 @@ export default class BabylonPlugin extends Plugin {
 		}
 		const engine = new SyncEngine(this);
 		const result = await engine.syncAll(type, remoteData);
-		if (result.changes.length === 0) {
+		if (result.changes.length === 0 && result.pushes.length === 0 && result.conflicts.length === 0) {
 			new Notice(tr('sync-nothing'));
 			return;
 		}
-		new SyncReviewModal(this, result.changes).open();
+		new SyncReviewModal(this, result.changes, result.pushes, result.conflicts).open();
 	}
 }

@@ -66,6 +66,12 @@ export const DEFAULT_SETTINGS: BabylonSettings = {
 			provider: null,
 			templatePath: '',
 		},
+		manga: {
+			enabled: false,
+			folder: 'Content/Manga',
+			provider: null,
+			templatePath: '',
+		},
 	},
 };
 

@@ -225,6 +225,9 @@ export class PresetManagerModal extends Modal {
 	}
 
 	private get personalOn(): boolean {
+		// only AniList personal fields depend on an account; movie/series
+		// personal tracking is purely local
+		if (this.mediaType !== 'anime') return true;
 		return this.plugin.settings.anilistAuth.personalizationEnabled;
 	}
 
@@ -1024,6 +1027,39 @@ export class PresetManagerModal extends Modal {
 				format.case = val === 'none' ? undefined : val;
 			});
 		});
+
+		// form widget + rating scale (custom rating types)
+		const widgetSetting = new Setting(sub).setName(tr('preset-widget'));
+		widgetSetting.addDropdown((dropdown) => {
+			dropdown.addOption('auto', tr('preset-widget-auto'));
+			for (const w of ['text', 'textarea', 'number', 'rating', 'select', 'list', 'date', 'checkbox']) {
+				dropdown.addOption(w, w);
+			}
+			dropdown.setValue(field.widget ?? 'auto');
+			dropdown.onChange((v) => {
+				field.widget = v === 'auto' ? undefined : (v as PresetField['widget']);
+				if (field.widget === 'rating' && !field.rating) {
+					field.rating = { scale: 10, step: 0.5, style: 'stars' };
+				}
+				this.rerenderFields(state);
+			});
+		});
+
+		if (field.widget === 'rating') {
+			const scaleSetting = new Setting(sub).setName(tr('preset-rating-scale'));
+			const scaleInput = scaleSetting.controlEl.createEl('input', {
+				cls: 'babylon-preset-num-input',
+				attr: { type: 'number', min: '1', step: '1' },
+			});
+			scaleInput.value = String(field.rating?.scale ?? 10);
+			scaleInput.addEventListener('input', () => {
+				const parsed = Number(scaleInput.value);
+				field.rating = {
+					...(field.rating ?? {}),
+					scale: Number.isFinite(parsed) && parsed > 0 ? parsed : 10,
+				};
+			});
+		}
 
 		const mapSetting = new Setting(sub)
 			.setName(tr('preset-format-value-map'))

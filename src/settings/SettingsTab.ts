@@ -1,11 +1,15 @@
-import { App, PluginSettingTab, setIcon } from 'obsidian';
+import { App, PluginSettingTab, Setting, setIcon } from 'obsidian';
 import type BabylonPlugin from '../main';
 import { setLocale, tr } from '../i18n';
 import { createGeneralSection } from './sections/general';
 import { createApiSection } from './sections/api';
-import { createMediaSection } from './sections/media';
+import {
+	renderAnimeTab,
+	renderComingSoonTab,
+	renderMovieSeriesTab,
+} from './sections/media';
 import { preserveReRenderState } from '../utils/scroll';
-import { createCollapsible } from './ui/CollapsibleSection';
+import { createTabs, type TabDefinition } from './ui/Tabs';
 
 export class BabylonSettingTab extends PluginSettingTab {
 	plugin: BabylonPlugin;
@@ -100,26 +104,53 @@ export class BabylonSettingTab extends PluginSettingTab {
 			btn.createSpan({ text: link.label });
 		}
 
-			const general = createCollapsible(containerEl, {
-				title: tr('settings-general'),
-				defaultOpen: true,
-				key: 'section-general',
-			});
-			createGeneralSection(general.body, this.plugin);
+			// General is a standalone block above the media tabs
+			const general = containerEl.createDiv({ cls: 'babylon-settings-general' });
+			new Setting(general).setName(tr('settings-general')).setHeading();
+			createGeneralSection(general, this.plugin);
 
-			const media = createCollapsible(containerEl, {
-				title: tr('settings-media'),
-				defaultOpen: true,
-				key: 'section-media',
-			});
-			createMediaSection(media.body, this.plugin);
+			const tabs: TabDefinition[] = [
+				{
+					id: 'anime',
+					label: tr('settings-media-anime'),
+					icon: 'tv',
+					render: (body) => renderAnimeTab(body, this.plugin),
+				},
+				{
+					id: 'movie-series',
+					label: tr('settings-media-movie-series'),
+					icon: 'film',
+					render: (body) => renderMovieSeriesTab(body, this.plugin),
+				},
+				{
+					id: 'game',
+					label: tr('settings-media-game'),
+					icon: 'gamepad-2',
+					comingSoon: true,
+					render: (body) => renderComingSoonTab(body, this.plugin),
+				},
+				{
+					id: 'book',
+					label: tr('settings-media-book'),
+					icon: 'book',
+					comingSoon: true,
+					render: (body) => renderComingSoonTab(body, this.plugin),
+				},
+				{
+					id: 'manga',
+					label: tr('settings-media-manga'),
+					icon: 'book-open',
+					comingSoon: true,
+					render: (body) => renderComingSoonTab(body, this.plugin),
+				},
+			];
 
-			const api = createCollapsible(containerEl, {
-				title: tr('settings-api-keys'),
-				defaultOpen: false,
-				key: 'section-api',
-			});
-			createApiSection(api.body, this.plugin);
+			createTabs(containerEl, tabs, 'anime');
+
+			// global API keys stay at the very bottom of the page
+			const api = containerEl.createDiv({ cls: 'babylon-settings-api' });
+			new Setting(api).setName(tr('settings-api-keys')).setHeading();
+			createApiSection(api, this.plugin);
 		});
 	}
 }

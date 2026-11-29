@@ -3,6 +3,7 @@ import { fetchJson } from '../utils/fetcher';
 import { stripHtml } from '../utils/sanitize';
 import { getFields } from '../fields/FieldRegistry';
 import { anilistListSync } from './anilistListSync';
+import { anilistListWrite } from './anilistListWrite';
 
 const ANILIST_API = 'https://graphql.anilist.co';
 
@@ -58,6 +59,7 @@ export class AnilistProvider implements ContentProvider {
 	mediaTypes: MediaType[] = ['anime'];
 	requiresKey = false;
 	listSync = anilistListSync;
+	listWrite = anilistListWrite;
 
 	private requestedFields: string[] = [];
 	private hasToken = false;

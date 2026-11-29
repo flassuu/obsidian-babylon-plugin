@@ -1,4 +1,5 @@
 import type { MediaType } from '../types';
+import type { FieldWidget, RatingConfig } from '../fields/types';
 
 export const PRESET_COLLECTION_VERSION = 1;
 
@@ -33,6 +34,9 @@ export interface PresetField {
 	order: number;
 	sync: boolean;
 	format?: FieldFormat;
+	// form editor presentation; `auto`/unset derives it from the value type
+	widget?: FieldWidget;
+	rating?: RatingConfig;
 }
 
 export interface MediaPreset {

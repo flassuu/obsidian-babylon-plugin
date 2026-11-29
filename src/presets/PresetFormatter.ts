@@ -118,6 +118,39 @@ export class PresetFormatter {
 
 		return toScalar(value);
 	}
+
+	// Reverse the formatter for a value leaving the vault toward a provider.
+	// Number scaling and value maps are invertible; case and date formats are
+	// not, so those values pass through unchanged (the provider receives the
+	// canonical form it already understands, e.g. an ISO date).
+	invert(raw: unknown, format?: FieldFormat): string | number | boolean | null {
+		if (raw === null || raw === undefined) return null;
+		if (Array.isArray(raw)) return null;
+
+		let value: unknown = raw;
+
+		if (format) {
+			if (format.valueMap) {
+				const key = typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+				if (key) {
+					const match = Object.entries(format.valueMap).find(([, v]) => v === key);
+					if (match) value = match[0];
+				}
+			}
+			if (format.number) {
+				const n = typeof value === 'string' ? Number(value) : value;
+				if (typeof n === 'number' && !isNaN(n) && format.number.scaleFrom && format.number.scaleTo) {
+					value = n * (format.number.scaleFrom / format.number.scaleTo);
+					if (format.number.round !== undefined) {
+						const f = Math.pow(10, format.number.round);
+						value = Math.round((value as number) * f) / f;
+					}
+				}
+			}
+		}
+
+		return toScalar(value);
+	}
 }
 
 function toScalar(value: unknown): string | number | boolean | null {

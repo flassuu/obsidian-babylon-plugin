@@ -33,6 +33,8 @@ export function buildDefaultPreset(mediaType: MediaType, name = 'Main'): MediaPr
 			order: result.length,
 			sync: !!def.personal,
 			format: defaultFormatFor(def),
+			widget: def.widget,
+			rating: def.rating,
 		});
 	}
 
@@ -67,7 +69,14 @@ export function buildPresetFromSelection(
 	const defs = getFields(mediaType);
 	const fields: PresetField[] = [];
 
-	const add = (apiKey: string, type: PresetFieldType, sync: boolean, format?: FieldFormat): void => {
+	const add = (
+		apiKey: string,
+		type: PresetFieldType,
+		sync: boolean,
+		format?: FieldFormat,
+		widget?: PresetField['widget'],
+		rating?: PresetField['rating'],
+	): void => {
 		if (fields.some((f) => f.apiKey === apiKey)) return;
 		fields.push({
 			id: makeFieldId(),
@@ -77,12 +86,14 @@ export function buildPresetFromSelection(
 			order: fields.length,
 			sync,
 			format,
+			widget,
+			rating,
 		});
 	};
 
 	for (const def of defs) {
 		if (!def.always && !selected.has(def.key)) continue;
-		add(def.key, def.type, !!def.personal, defaultFormatFor(def));
+		add(def.key, def.type, !!def.personal, defaultFormatFor(def), def.widget, def.rating);
 	}
 
 	for (const key of keys) {

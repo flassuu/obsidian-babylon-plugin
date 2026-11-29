@@ -16,7 +16,7 @@ This repository already implements parts of this skill. Read them before adding 
 | Plugin style sheet | `styles.css` (all classes and tokens use the `babylon-` prefix) |
 | Design tokens | `.babylon-scope { --babylon-* }` at the top of `styles.css` |
 | Scope class | `babylon-scope` on `containerEl` of every tab, modal and suggestion wrapper |
-| Collapsible settings group | `src/settings/ui/CollapsibleSection.ts` |
+| Collapsible settings group | `src/settings/ui/CollapsibleSection.ts` (title, desc, Lucide `icon`) |
 | Native settings toggle | `createObsidianToggle()` in the same file |
 | Scroll/state preservation | `src/utils/scroll.ts` (`preserveReRenderState`) |
 | UI strings | `src/i18n.ts` (`tr()`), never inline English/Russian |
@@ -27,10 +27,18 @@ Rules that follow from the project conventions:
   goes through `--babylon-*`. Keep it that way; raw Obsidian colour variables
   are allowed only inside the `.babylon-scope` token block itself.
 - Nested settings groups use `createCollapsible()`, not `<details>`, and toggles
-  in headers use `createObsidianToggle()`.
+  in headers use `createObsidianToggle()`. Every group header passes an `icon`
+  and follows one layout: icon + title, muted description, control on the right.
+  Foldable groups show a chevron on the right of the header, in the control area,
+  vertically on the title line. One rule: a card that contains content shows a
+  chevron and expands only while it is enabled; disabling hides the chevron and
+  folds the card; a single-control row (e.g. Provider) does not fold.
 - When a change reveals or hides settings, toggle a class on a dedicated
   container. Do not rebuild the settings tab.
 - Check a UI change with `npm run build` and `npm run lint`.
+- Reserve the scrollbar gutter (`scrollbar-gutter: stable`) only on the view
+  that owns the content (e.g. `.vertical-tab-content:has(.babylon-scope)`), never
+  globally, so other panes keep their normal scrollbar.
 
 ---
 
@@ -172,3 +180,32 @@ Before finishing any UI or CSS task, verify every item:
 - [ ] **Theme resilience:** Looks clean in both Dark and Light modes and doesn't break with custom border-radius/font themes.
 - [ ] **Responsive width:** Works cleanly both in the wide Settings modal (`~700px+`) and in a narrow sidebar leaf (`~260px`).
 - [ ] **Clean teardown:** All custom DOM/events are cleaned up properly on `onClose()` / `onunload()`.
+
+---
+
+## 7. Inputs: one native contract
+
+Every input in the plugin follows the same pattern. Do not hand-roll `<input>`
+inside settings rows.
+
+- **Settings rows** — `new Setting(container).setName(...).setDesc(...)` plus one
+  component. Never build the row markup by hand.
+- **Folder fields** — `addFolderPicker(setting, app, value, onChange)` in
+  `src/settings/ui/FolderPicker.ts` (native folder suggestions).
+- **File / template fields** — `addFilePicker(...)` (native markdown-file
+  suggestions). A path field must never be a bare `addText`.
+- **Secrets** (API keys, OAuth tokens) — `addSecretInput(...)` in
+  `src/settings/ui/SecretInput.ts`: a password-masked field plus a Lucide
+  `eye`/`eye-off` reveal button. Never store or show a key in plain text by
+  default.
+- **Free text** — `addText`; **numbers** — `addText` with
+  `inputEl.type = 'number'`; **choices** — `addDropdown`.
+- **Modal / form fields** — build with `container.createEl('input', { attr: { type } })`
+  and the `babylon-form-*` classes. Same radius, focus ring and hover as the
+  settings inputs.
+- All inputs consume the shared tokens: `--babylon-radius-control`,
+  `--babylon-border`, `--babylon-border-hover`, `--babylon-border-focus`,
+  `--babylon-bg-elevated`, `--babylon-text-primary`.
+
+If a new input kind appears, add a helper next to the existing ones and reuse
+it; do not introduce a second visual style.

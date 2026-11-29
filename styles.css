@@ -9,6 +9,7 @@
 	--babylon-bg-elevated: var(--background-primary-alt);
 	--babylon-bg-hover: var(--background-modifier-hover);
 	--babylon-bg-active: var(--background-modifier-active-hover);
+	--babylon-bg-input: var(--background-modifier-form-field);
 
 	/* Typography */
 	--babylon-text-primary: var(--text-normal);
@@ -859,45 +860,29 @@
 	border-bottom: 1px solid var(--babylon-border);
 }
 
-/* proper vertical padding for headers inside boxes so the title is
-   not glued to the box edges */
-.babylon-collapsible:not(.babylon-collapsible-level-1) > .babylon-collapsible-header {
-	padding-top: var(--size-4-4);
-	padding-bottom: var(--size-4-4);
-}
-
-/* single-line headers stay the same height whether the control is a small
-   toggle or a full-height dropdown */
-.babylon-collapsible:not(.babylon-collapsible-level-1) > .babylon-collapsible-header .setting-item-control {
-	min-height: var(--input-height);
-}
-
-/* folded groups hide their rows */
-.babylon-collapsible:not(.is-open) > .babylon-collapsible-body {
-	display: none;
-}
-
+/* header: one flex row — the title block grows, controls sit on the right */
 .babylon-collapsible-header {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-3);
+	padding: var(--size-4-4) var(--setting-items-padding-x, 16px);
 	cursor: pointer;
-}
-
-/* align header text with the setting rows below: the native heading rule
-   (.setting-group .setting-item-heading) uses 16px side padding while rows
-   inside boxes use the wider setting-items padding, so headers looked
-   shifted left. This rule is more specific and wins. */
-.babylon-collapsible > .babylon-collapsible-header.setting-item-heading {
-	padding-left: var(--setting-items-padding-x);
-	padding-right: var(--setting-items-padding-x);
 }
 
 .babylon-collapsible-header.mod-static {
 	cursor: default;
 }
 
-.babylon-collapsible-header .setting-item-name {
+.babylon-collapsible-name {
+	flex: 1 1 auto;
+	min-width: 0;
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
+}
+
+.babylon-collapsible-level-1 > .babylon-collapsible-header .babylon-collapsible-name {
+	font-size: 1.1em;
 }
 
 .babylon-collapsible-desc {
@@ -907,27 +892,34 @@
 	color: var(--babylon-text-secondary);
 }
 
-.babylon-collapsible-level-1 > .babylon-collapsible-header .setting-item-name {
-	font-size: 1.1em;
-}
-
 /* folder picker embedded in a group header */
 .babylon-collapsible-header .babylon-folder-input {
 	max-width: 260px;
 }
 
-/* right-side header controls never wrap or shrink the title */
+/* right-side controls (toggle / dropdown) never wrap or shrink the title */
 .babylon-collapsible-controls {
 	display: flex;
 	align-items: center;
 	gap: var(--size-2-2);
 	flex-shrink: 0;
-	margin-left: var(--size-4-2);
+}
+
+/* chevron-only groups (no toggle/dropdown) align the chevron with the title
+   line instead of the middle of a multi-line card */
+.babylon-collapsible-controls:not(:has(.checkbox-container)) {
+	align-self: flex-start;
+	margin-top: 2px;
 }
 
 /* keep the token input usable next to the info icon and authorize button */
-.babylon-collapsible .setting-item-control .text-input {
+.babylon-collapsible .babylon-collapsible-controls .text-input {
 	min-width: 220px;
+}
+
+/* folded groups hide their rows */
+.babylon-collapsible:not(.is-open) > .babylon-collapsible-body {
+	display: none;
 }
 
 /* help icon right after a setting title: on hover the icon highlights with
@@ -1650,3 +1642,558 @@
 }
 
 
+
+/* ── Settings tabs ───────────────────────────────────────────── */
+.babylon-tabs {
+	display: flex;
+	flex-wrap: nowrap;
+	gap: var(--size-2-2);
+	margin: var(--size-4-4) 0 var(--size-4-3);
+	padding: 6px;
+	background: var(--babylon-bg-elevated);
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-md);
+	overflow-x: auto;
+	overflow-y: hidden;
+	scrollbar-width: thin;
+}
+
+.babylon-tab {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--size-2-2);
+	min-width: 0;
+	padding: 6px 14px;
+	background: transparent;
+	border: none;
+	border-radius: var(--babylon-radius-pill);
+	color: var(--babylon-text-secondary);
+	font-size: var(--font-ui-small);
+	font-weight: 500;
+	cursor: pointer;
+	transition: background-color var(--babylon-transition), color var(--babylon-transition);
+}
+
+.babylon-tab:hover {
+	background: var(--babylon-bg-hover);
+	color: var(--babylon-text-primary);
+}
+
+.babylon-tab.is-active {
+	background: var(--babylon-bg-hover);
+	color: var(--babylon-text-primary);
+	box-shadow: inset 0 0 0 1.5px var(--babylon-accent);
+}
+
+.babylon-tab.is-active .babylon-tab-icon {
+	color: var(--babylon-accent);
+}
+
+.babylon-tab:focus-visible {
+	box-shadow: 0 0 0 2px var(--babylon-border-focus);
+	outline: none;
+}
+
+.babylon-tab.is-disabled {
+	color: var(--babylon-text-faint);
+	cursor: default;
+	opacity: 0.6;
+}
+
+.babylon-tab.is-disabled:hover {
+	background: transparent;
+	color: var(--babylon-text-faint);
+}
+
+.babylon-tab-icon {
+	display: inline-flex;
+	align-items: center;
+	flex-shrink: 0;
+}
+
+.babylon-tab-icon svg {
+	width: 15px;
+	height: 15px;
+}
+
+.babylon-tab-label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.babylon-settings-general {
+	margin-bottom: var(--size-4-2);
+}
+
+.babylon-tabs-panels {
+	position: relative;
+}
+
+.babylon-tab-panel {
+	display: none;
+}
+
+.babylon-tab-panel.is-active {
+	display: block;
+}
+
+.babylon-tabs-subheading {
+	margin: var(--size-4-4) 0 var(--size-2-3);
+}
+
+.babylon-tabs-subheading h3 {
+	margin: 0;
+	font-size: var(--font-ui-medium);
+	color: var(--babylon-text-secondary);
+}
+
+.babylon-coming-soon {
+	padding: var(--size-4-4);
+	color: var(--babylon-text-secondary);
+	background: var(--babylon-bg-surface);
+	border: 1px dashed var(--babylon-border);
+	border-radius: var(--babylon-radius-md);
+	text-align: center;
+}
+
+/* ── Banner / cover rendering ────────────────────────────────── */
+.babylon-media-image {
+	overflow: hidden;
+	border-radius: var(--babylon-radius-md);
+	background: var(--babylon-bg-surface);
+}
+
+.babylon-media-banner {
+	width: 100%;
+	aspect-ratio: 16 / 5;
+}
+
+.babylon-media-cover {
+	width: 160px;
+	aspect-ratio: 2 / 3;
+}
+
+.babylon-media-image-img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+}
+
+.babylon-media-image-empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: var(--size-2-2);
+	width: 100%;
+	height: 100%;
+	min-height: 80px;
+	color: var(--babylon-text-faint);
+	font-size: var(--font-ui-small);
+}
+
+.babylon-media-image-empty-icon svg {
+	width: 22px;
+	height: 22px;
+}
+
+/* ── Form editor ─────────────────────────────────────────────── */
+.babylon-form-modal {
+	width: min(880px, 94vw);
+}
+
+.babylon-form-header {
+	position: relative;
+	margin: calc(-1 * var(--size-4-6)) calc(-1 * var(--size-4-6)) var(--size-4-4);
+	border-radius: var(--babylon-radius-md);
+	overflow: hidden;
+	background: var(--babylon-bg-surface);
+}
+
+.babylon-form-banner {
+	height: 150px;
+	background: linear-gradient(135deg, var(--babylon-bg-elevated), var(--babylon-bg-surface));
+}
+
+.babylon-form-banner img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+}
+
+.babylon-form-bar {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-3);
+	padding: 0 var(--size-4-4) var(--size-4-3);
+	margin-top: calc(-1 * var(--size-4-6));
+	position: relative;
+}
+
+.babylon-form-cover {
+	width: 84px;
+	aspect-ratio: 2 / 3;
+	flex-shrink: 0;
+	border-radius: var(--babylon-radius-sm);
+	overflow: hidden;
+	background: var(--babylon-bg-elevated);
+	border: 2px solid var(--babylon-bg-base);
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+.babylon-form-cover img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+}
+
+.babylon-form-cover-empty {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: 100%;
+	color: var(--babylon-text-faint);
+}
+
+.babylon-form-heading {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+	padding-top: var(--size-4-2);
+}
+
+.babylon-form-title {
+	margin: 0;
+	font-size: var(--font-ui-large);
+	font-weight: 600;
+	color: var(--babylon-text-primary);
+	overflow-wrap: anywhere;
+}
+
+.babylon-form-subtitle {
+	color: var(--babylon-text-secondary);
+	font-size: var(--font-ui-small);
+}
+
+.babylon-form-header-actions {
+	margin-left: auto;
+	display: flex;
+	gap: var(--size-2-2);
+	align-self: flex-start;
+	padding-top: var(--size-4-2);
+}
+
+.babylon-form-body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-4);
+}
+
+.babylon-form-group-title {
+	margin: 0 0 var(--size-2-3);
+	font-size: var(--font-ui-small);
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--babylon-text-secondary);
+}
+
+.babylon-form-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+	gap: var(--size-4-3);
+}
+
+.babylon-form-field {
+	min-width: 0;
+}
+
+.babylon-form-label {
+	display: block;
+	margin-bottom: var(--size-2-2);
+	color: var(--babylon-text-secondary);
+	font-size: var(--font-ui-small);
+}
+
+.babylon-form-control input[type='text'],
+.babylon-form-control input[type='number'],
+.babylon-form-control input[type='date'],
+.babylon-form-control select,
+.babylon-form-control textarea {
+	width: 100%;
+	min-width: 0;
+	background: var(--babylon-bg-input);
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-control);
+	color: var(--babylon-text-primary);
+	padding: 6px 8px;
+	font-size: var(--font-ui-small);
+}
+
+.babylon-form-control input:focus-visible,
+.babylon-form-control select:focus-visible,
+.babylon-form-control textarea:focus-visible {
+	box-shadow: 0 0 0 2px var(--babylon-border-focus);
+	outline: none;
+}
+
+.babylon-form-control textarea {
+	resize: vertical;
+	min-height: 80px;
+	font-family: var(--font-text);
+}
+
+.babylon-form-footer {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: var(--size-4-3);
+	margin-top: var(--size-4-4);
+	padding-top: var(--size-4-3);
+	border-top: 1px solid var(--babylon-border);
+}
+
+.babylon-form-footer-left,
+.babylon-form-footer-right {
+	display: flex;
+	gap: var(--size-2-2);
+	flex-wrap: wrap;
+}
+
+/* ── Rating widget ───────────────────────────────────────────── */
+.babylon-rating {
+	display: flex;
+	align-items: center;
+	gap: var(--size-2-2);
+	flex-wrap: wrap;
+}
+
+.babylon-rating-input {
+	width: 84px;
+	min-width: 0;
+	background: var(--babylon-bg-input);
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-control);
+	color: var(--babylon-text-primary);
+	padding: 6px 8px;
+}
+
+.babylon-rating-stars {
+	display: inline-flex;
+	gap: 2px;
+}
+
+.babylon-rating-star {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 2px;
+	background: transparent;
+	border: none;
+	color: var(--babylon-text-faint);
+	cursor: pointer;
+	transition: color var(--babylon-transition), transform var(--babylon-transition);
+}
+
+.babylon-rating-star svg {
+	width: 18px;
+	height: 18px;
+}
+
+.babylon-rating-star:hover {
+	transform: scale(1.12);
+	color: var(--babylon-text-secondary);
+}
+
+.babylon-rating-star.is-filled {
+	color: var(--babylon-accent);
+}
+
+.babylon-rating-star:focus-visible {
+	box-shadow: 0 0 0 2px var(--babylon-border-focus);
+	border-radius: var(--babylon-radius-sm);
+	outline: none;
+}
+
+/* ── Two-way sync review ─────────────────────────────────────── */
+.babylon-sync-section-title {
+	margin: var(--size-4-4) 0 var(--size-2-2);
+	font-size: var(--font-ui-small);
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--babylon-text-secondary);
+}
+
+.babylon-sync-conflict-desc {
+	margin: 0 0 var(--size-2-2);
+	color: var(--babylon-text-secondary);
+	font-size: var(--font-ui-small);
+}
+
+.babylon-sync-conflict-row {
+	gap: var(--size-2-2);
+}
+
+.babylon-sync-conflict-select {
+	margin-left: auto;
+	background: var(--babylon-bg-elevated);
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-control);
+	color: var(--babylon-text-primary);
+	padding: 4px 6px;
+}
+
+@media (max-width: 560px) {
+	.babylon-form-grid {
+		grid-template-columns: 1fr;
+	}
+
+	.babylon-form-header-actions {
+		padding-top: 0;
+	}
+
+	.babylon-form-cover {
+		width: 60px;
+	}
+}
+
+/* ── Secret inputs (API keys / tokens) ───────────────────────── */
+.babylon-secret-input {
+	width: 100%;
+	min-width: 0;
+	font-family: var(--font-monospace);
+	letter-spacing: 0.12em;
+}
+
+.babylon-secret-input[type='text'] {
+	letter-spacing: normal;
+	font-family: var(--font-text);
+}
+
+.babylon-secret-reveal {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 30px;
+	height: 30px;
+	padding: 0;
+	background: var(--babylon-bg-elevated);
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-control);
+	color: var(--babylon-text-secondary);
+	cursor: pointer;
+	transition: color var(--babylon-transition), border-color var(--babylon-transition), background-color var(--babylon-transition);
+}
+
+.babylon-secret-reveal:hover {
+	color: var(--babylon-text-primary);
+	border-color: var(--babylon-border-hover);
+	background: var(--babylon-bg-hover);
+}
+
+.babylon-secret-reveal:focus-visible {
+	box-shadow: 0 0 0 2px var(--babylon-border-focus);
+	outline: none;
+}
+
+.babylon-secret-reveal svg {
+	width: 16px;
+	height: 16px;
+}
+
+.babylon-media-tab-desc {
+	margin: 0 0 var(--size-4-3);
+	color: var(--babylon-text-secondary);
+}
+
+/* ── Settings card headers ───────────────────────────────────── */
+.babylon-collapsible-title {
+	display: flex;
+	align-items: center;
+	gap: var(--size-2-2);
+	min-width: 0;
+}
+
+.babylon-collapsible-title-text {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.babylon-collapsible-icon {
+	display: inline-flex;
+	align-items: center;
+	flex-shrink: 0;
+	color: var(--babylon-text-secondary);
+}
+
+.babylon-collapsible-icon svg {
+	width: 18px;
+	height: 18px;
+}
+
+/* the intro line above the cards */
+.babylon-media-tab-desc {
+	max-width: 72ch;
+}
+
+/* keep secret inputs and their reveal button on one tidy row */
+.babylon-scope .setting-item-control .babylon-secret-input {
+	flex: 1 1 auto;
+}
+
+.babylon-scope .setting-item-control .babylon-secret-reveal {
+	margin-left: var(--size-2-2);
+}
+
+/* chevron: last item in the control group, right after the toggle/dropdown */
+.babylon-collapsible-chevron {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 18px;
+	height: 18px;
+	color: var(--babylon-text-faint);
+	cursor: pointer;
+	border-radius: var(--babylon-radius-sm);
+	transition: transform var(--babylon-transition), color var(--babylon-transition);
+}
+
+.babylon-collapsible-chevron svg {
+	width: 18px;
+	height: 18px;
+}
+
+.babylon-collapsible-chevron:focus-visible {
+	box-shadow: 0 0 0 2px var(--babylon-border-focus);
+	outline: none;
+}
+
+.babylon-collapsible.is-open > .babylon-collapsible-header .babylon-collapsible-chevron {
+	transform: rotate(90deg);
+	color: var(--babylon-text-secondary);
+}
+
+.babylon-collapsible-header:hover .babylon-collapsible-chevron {
+	color: var(--babylon-text-secondary);
+}
+
+/* global API keys sit below the media tabs */
+.babylon-settings-api {
+	margin-top: var(--size-4-6);
+}
+
+/* Reserve the scrollbar gutter only while the Babylon settings tab is shown,
+   so other settings panes keep their normal scrollbar. */
+.vertical-tab-content:has(.babylon-scope),
+.vertical-tab-content.babylon-scope {
+	scrollbar-gutter: stable;
+}

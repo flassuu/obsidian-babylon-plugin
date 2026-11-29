@@ -4,6 +4,45 @@ All notable changes to the **Babylon** plugin for Obsidian are documented on thi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Tabbed settings page**: General stays above, followed by a single-row tab bar for Anime, Movies & Series, Games, Books and Manga. Unavailable tabs are muted, non-clickable and show a "coming soon" tooltip. Panels are built once and switched with a class, so scroll and focus survive.
+- **Movie/Series tab**: one tab hosting both types, each with its own provider, output folder and presets.
+- **Manga media type**: registered as a "coming soon" placeholder tab (no provider yet).
+- **Form editor** (`Edit metadata` command, also opened after adding content):
+  - schema-driven modal built from the active preset and the note's frontmatter;
+  - header with cover and banner, title and subtitle;
+  - widgets per field type: text, textarea, number, date, checkbox, list, select and rating;
+  - writes only the changed fields back, surgically, preserving lists and quoting;
+  - delete note action through Obsidian's trash.
+- **Rating widget**: configurable scale, a numeric input and clickable stars; presets expose a form widget and rating scale per field, so custom rating fields are possible.
+- **Two-way sync with AniList**:
+  - `ListWriteAdapter` capability and a `SaveMediaListEntry` implementation for `status`, `score`, `progress`, `progressVolumes`, `repeat`, `notes` and the start/finish dates;
+  - three-way merge (`base` / `local` / `remote`) with pull, push and conflict decisions;
+  - a JSON sync sidecar (`{templateFolder}/.babylon-sync.json`) holding the merge base and a pending write queue with retry;
+  - the review modal now shows separate "apply to notes", "write to AniList" and "conflicts" sections.
+- **Banner / cover rendering**: `babylon-banner` and `babylon-cover` code blocks read an image URL from a frontmatter property; the same resolver feeds the form header.
+- **Movie/series personal fields**: watch status, my score, progress, review, start/finish dates and rewatch count, for local tracking.
+- **Unified native inputs**: folder fields use Obsidian's folder suggestions, template fields use file suggestions, and API keys / OAuth tokens are masked with an eye reveal button (`settings/ui/SecretInput.ts`).
+- Reworked Anime and Movies & Series settings: a short intro, one card per concern with a Lucide icon in its header, provider first, then an "Output" group (folder + template) and presets; API keys are masked in General.
+- Foldable setting cards show a chevron that rotates when opened; the provider is a card like every other group; global API keys moved to the very bottom of the settings page.
+- One fold logic across settings: media-type headers (Anime, Movie, Series) and the Personalization/Sync cards show a right-aligned chevron and can be expanded only while enabled; disabled cards hide the chevron and stay closed. Presets and Output are always foldable. A single-control row (Provider) does not fold; every chevron sits in the control area on the title line.
+- The active settings tab is outlined with the accent colour and its icon is accented, so the current tab is obvious.
+- New test suites: three-way merge, push-value mapping, sync store, form schema, image resolution and formatter inversion.
+
+### Changed
+
+- Preset personal-field gating applies only to anime; movie/series tracking fields are local and always available.
+- Sync no longer blindly pulls: a field changed only in the note is queued for write-back instead of being overwritten.
+- The settings page replaces the old collapsible media groups with tabs.
+
+### Fixed
+
+- Empty numeric frontmatter no longer coerces to `0` during sync comparison.
+- An appearing scrollbar no longer narrows and shifts the settings page: the scroll container reserves a stable scrollbar gutter.
+
 ## [1.0.0] - 2026-11-29
 
 ### Added

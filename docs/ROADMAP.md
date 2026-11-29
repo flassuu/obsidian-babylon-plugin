@@ -4,7 +4,7 @@
 > **ID:** `babylon`
 > **Goal:** build a media library inside the vault — search a provider, create a
 > note from a visual preset, keep selected fields in sync (one way).
-> **Current target:** v1.0 — anime via AniList + movies/series via OMDb.
+> **Current target:** v1.1 — form editor, tabbed settings and two-way sync for AniList.
 
 ---
 
@@ -18,6 +18,11 @@
 | One-way sync with batch review and per-note ignores | ✅ |
 | OMDb search and details for movies and series | ✅ |
 | Provider-agnostic core (list sync is a provider capability) | ✅ |
+| Tabbed settings page + Manga placeholder | ✅ |
+| Form editor with rating widgets | ✅ |
+| Two-way sync with AniList (write-back) | ✅ |
+| Banner / cover code blocks | ✅ |
+| Movie/series personal tracking fields | ✅ |
 | Runtime pass in Obsidian (AniList + OMDb) | ⏳ pending |
 | Community plugin release (version 1.0.0, screenshots, release action) | ⏳ pending |
 
@@ -83,6 +88,40 @@
 
 ---
 
+## Phase 2 — Form editor, tabs, two-way sync
+
+Built on top of v1.0. Each stage compiles, is linted, has tests and updates the
+docs in the same change.
+
+### A — Tabbed settings + Manga
+- Browser-style tabs: General, Anime, Movies & Series, Games, Books, Manga.
+- Panels are built once; switching only toggles a class (`createTabs`).
+- Movie and Series share one tab with two sub-groups.
+- `manga` added to `MediaType` as a "coming soon" placeholder.
+
+### B — Banner / cover
+- `babylon-banner` / `babylon-cover` code blocks resolve an image URL from
+  frontmatter (`bannerImage`, `cover`, or an explicit property).
+- The same resolver feeds the form header.
+
+### C — Form editor
+- `MediaFormModal`: preset + frontmatter → form schema (`buildFormSchema`).
+- Widgets: text, textarea, number, date, checkbox, list, select, rating.
+- Only changed fields are written back, surgically.
+- Opened after adding content and by the `Edit metadata` command.
+
+### D — Two-way sync (AniList)
+- `ListWriteAdapter.saveEntry` → `SaveMediaListEntry`.
+- Three-way merge (`base` / `local` / `remote`) with `pull` / `push` / `conflict`.
+- JSON sidecar `{templateFolder}/.babylon-sync.json`: merge base + pending queue.
+- Review modal shows pulls, pushes and conflicts; conflicts choose a direction.
+
+### E — Movie/series personal fields
+- Watch status, my score, progress, review, start/finish dates, rewatch count.
+- Local only: OMDb has no user list, so there is nothing to write back.
+
+---
+
 ## Post-1.0 backlog
 
 Ordered by expected value; not a commitment.
@@ -94,8 +133,8 @@ Ordered by expected value; not a commitment.
 2. **Steam sync** — owned games, playtime, wishlist; review modal for imports.
 3. **Library view** — embeddable widgets (card grid, filters, statistics) via
    `MarkdownPostProcessor`.
-4. **Two-way sync** — write progress/score back to AniList; requires an explicit
-   conflict model and mutation queue.
+4. **Advanced-score write-back** — AniList stores advanced scores as an ordered
+   array; write them back once the per-user order is known.
 5. **Quality** — per-provider fixtures, mocked integration tests, performance
    pass for libraries with 1000+ notes.
 6. **Nice-to-haves** — manual entry for provider-less media types, custom media

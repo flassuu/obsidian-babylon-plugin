@@ -1,10 +1,11 @@
-import { DropdownComponent, Notice, Setting, setIcon } from 'obsidian';
+import { Notice, Setting, setIcon } from 'obsidian';
 import type BabylonPlugin from '../../main';
 import { tr } from '../../i18n';
 import { getAnilistAuthUrl, testAnilistToken } from '../../utils/fetcher';
 import { normalizePath } from './media';
-import { addFolderPickerToControl, addFilePicker } from '../ui/FolderPicker';
+import { addFolderPicker, addFilePicker } from '../ui/FolderPicker';
 import { createCollapsible, createObsidianToggle } from '../ui/CollapsibleSection';
+import { addSecretInput } from '../ui/SecretInput';
 import { PresetManagerModal } from '../../presets/ui/PresetManagerModal';
 
 const CLIENT_ID = '45744';
@@ -29,16 +30,16 @@ function createTokenUI(containerEl: HTMLElement, plugin: BabylonPlugin): void {
 	});
 	setIcon(tip, 'info');
 
-	tokenSetting.addText((text) => {
-		text.setPlaceholder(tr('settings-anilist-token-placeholder'));
-		text.setValue(plugin.settings.anilistAuth.accessToken);
-		text.inputEl.type = 'password';
-		text.onChange(async (value) => {
+	addSecretInput(
+		tokenSetting,
+		plugin.settings.anilistAuth.accessToken,
+		tr('settings-anilist-token-placeholder'),
+		async (value) => {
 			plugin.settings.anilistAuth.accessToken = value;
 			await plugin.saveSettings();
 			await plugin.updateAnilistProvider();
-		});
-	});
+		},
+	);
 
 	tokenSetting.addButton((btn) => {
 		btn.setButtonText(tr('settings-anilist-authorize'));
@@ -151,32 +152,13 @@ export function createAnimeSection(containerEl: HTMLElement, plugin: BabylonPlug
 	const personalizationOn = plugin.settings.anilistAuth.personalizationEnabled;
 	const app = plugin.app;
 
-	// Provider - the dropdown lives in the group header
-	createCollapsible(containerEl, {
-		title: tr('settings-provider'),
-		desc: tr('settings-provider-desc'),
-		key: 'anime-provider',
-		level: 3,
-		toggleable: false,
-		headerControl: (controls) => {
-			const dropdown = new DropdownComponent(controls);
-			dropdown.addOption('anilist', tr('provider-anilist'));
-			dropdown.setValue(animeSettings?.provider ?? 'anilist');
-			dropdown.onChange(async (value) => {
-				if (animeSettings) {
-					animeSettings.provider = value as 'anilist';
-					await plugin.saveSettings();
-				}
-			});
-		},
-	});
-
-	// Personalization - collapsible group whose header carries the enable toggle;
-	// open state follows the toggle (no manual folding)
+	// Personalization - the card can only be opened when the feature is on:
+	// off hides the chevron and folds the card, on shows the chevron and opens it
 	const personalization = createCollapsible(containerEl, {
 		title: tr('settings-anilist-personalization'),
 		desc: tr('settings-anilist-personalization-desc'),
-		defaultOpen: personalizationOn,
+		icon: 'user',
+		defaultOpen: false,
 		key: 'anime-personalization',
 		level: 3,
 		toggleable: false,
@@ -184,8 +166,9 @@ export function createAnimeSection(containerEl: HTMLElement, plugin: BabylonPlug
 			createObsidianToggle(controls, personalizationOn, (value) => {
 				plugin.settings.anilistAuth.personalizationEnabled = value;
 				void plugin.saveSettings();
+				personalization.setFoldable(value);
 				renderPersonalizationBody();
-				personalization.setOpen(value);
+				if (value) personalization.setOpen(true);
 			}, tr('settings-anilist-personalization'));
 		},
 	});
@@ -193,18 +176,19 @@ export function createAnimeSection(containerEl: HTMLElement, plugin: BabylonPlug
 	function renderPersonalizationBody(): void {
 		personalization.body.empty();
 		if (!plugin.settings.anilistAuth.personalizationEnabled) return;
-
 		createTokenUI(personalization.body, plugin);
 		createConnectionUI(personalization.body, plugin);
 	}
+	personalization.setFoldable(personalizationOn);
 	renderPersonalizationBody();
+	if (personalizationOn) personalization.setOpen(true);
 
-	// Enable sync - collapsible group whose header carries the enable toggle;
-	// sub-parameters expand when sync is on and close when it is off
+	// Enable sync - same rule: off hides the chevron, on reveals and opens it
 	const sync = createCollapsible(containerEl, {
 		title: tr('settings-sync-enabled'),
 		desc: tr('settings-sync-enabled-desc'),
-		defaultOpen: plugin.settings.sync.enabled,
+		icon: 'refresh-cw',
+		defaultOpen: false,
 		key: 'anime-sync',
 		level: 3,
 		toggleable: false,
@@ -212,8 +196,9 @@ export function createAnimeSection(containerEl: HTMLElement, plugin: BabylonPlug
 			createObsidianToggle(controls, plugin.settings.sync.enabled, (value) => {
 				plugin.settings.sync.enabled = value;
 				void plugin.saveSettings();
+				sync.setFoldable(value);
 				renderSyncBody();
-				sync.setOpen(value);
+				if (value) sync.setOpen(true);
 			}, tr('settings-sync-enabled'));
 		},
 	});
@@ -223,12 +208,15 @@ export function createAnimeSection(containerEl: HTMLElement, plugin: BabylonPlug
 		if (!plugin.settings.sync.enabled) return;
 		createSyncSettings(sync.body, plugin);
 	}
+	sync.setFoldable(plugin.settings.sync.enabled);
 	renderSyncBody();
+	if (plugin.settings.sync.enabled) sync.setOpen(true);
 
 	// Presets - the visual note builder
 	const presets = createCollapsible(containerEl, {
 		title: tr('preset-section'),
 		desc: tr('preset-section-desc'),
+		icon: 'layout-list',
 		defaultOpen: true,
 		key: 'anime-presets',
 		level: 3,
@@ -237,21 +225,25 @@ export function createAnimeSection(containerEl: HTMLElement, plugin: BabylonPlug
 
 	// Output folder - the folder picker lives in the group header, the body
 	// carries the optional media-type template override
+	// Output folder and body template, as regular rows inside one card
 	const output = createCollapsible(containerEl, {
-		title: tr('settings-folder'),
+		title: tr('settings-output'),
+		desc: tr('settings-output-desc'),
+		icon: 'folder',
 		key: 'anime-output',
 		level: 3,
-		headerControl: (controls) => {
-			addFolderPickerToControl(controls, plugin.app, animeSettings?.folder ?? '', (value) => {
-				if (animeSettings) {
-					animeSettings.folder = value;
-					void plugin.saveSettings();
-				}
-			});
-		},
+		defaultOpen: true,
 	});
 
 	if (animeSettings) {
+		const folderSetting = new Setting(output.body)
+			.setName(tr('settings-folder'))
+			.setDesc(tr('settings-folder-desc'));
+		addFolderPicker(folderSetting, app, animeSettings.folder, (value) => {
+			animeSettings.folder = value;
+			void plugin.saveSettings();
+		});
+
 		const templateSetting = new Setting(output.body)
 			.setName(tr('settings-template'))
 			.setDesc(tr('settings-template-desc'));
