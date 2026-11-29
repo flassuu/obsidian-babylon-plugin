@@ -6,11 +6,12 @@ Templates are `.md` files with placeholders that get replaced with actual data f
 
 With a **preset** configured for a media type, the preset owns the frontmatter and the template file only provides the **body** of the note:
 
-1. In **Settings → Media Types → Presets** open the preset editor (or press **Regenerate template**).
-2. The preset defines which fields exist and their frontmatter names.
-3. The generated body template uses the preset's `property` names as placeholders — `{{property}}` for scalars, `{{property_list}}` for arrays.
-4. Renaming a field in the preset changes the placeholder used in templates — one name everywhere.
-5. When no preset exists, the legacy full-template rendering below applies.
+1. Open **Settings → Babylon → Anime → Presets** and press **Preset Editor**.
+2. Each preset can point at its own template file (**Template file** row in the editor); if it has none, the media-type template is used.
+3. The preset defines which fields exist and their frontmatter names.
+4. The generated body template uses the preset's `property` names as placeholders — `{{property}}` for scalars, `{{property_list}}` for arrays.
+5. Renaming a field in the preset changes the placeholder used in templates — one name everywhere.
+6. When no preset exists, the legacy full-template rendering below applies.
 
 ## Legacy mode (no preset)
 

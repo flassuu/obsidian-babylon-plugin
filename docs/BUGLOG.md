@@ -66,7 +66,7 @@ Opening any re-rendering modal (Preset editor, Field map editor, Sync review) an
 
 ### Root cause
 
-Modals rebuild their whole body via `contentEl.empty()` + re-render on every small interaction (e.g. `PresetEditorModal.render()` after remove/move/expand). The inner scrollable list (`.babylon-preset-list`, `.babylon-field-map-list`, `.babylon-list-container`) is destroyed and recreated, resetting `scrollTop` to 0.
+Modals rebuild their whole body via `contentEl.empty()` + re-render on every small interaction (e.g. `PresetManagerModal.render()` after remove/move/expand). The inner scrollable list (`.babylon-preset-list`, `.babylon-field-map-list`, `.babylon-list-container`) is destroyed and recreated, resetting `scrollTop` to 0.
 
 ### Solution
 
@@ -81,7 +81,7 @@ Shared helper `src/utils/scroll.ts` → `preserveReRenderState(container, render
 
 Applied to every re-rendering surface:
 - `SettingsTab.display()` — replaced the old inline snapshot/restore (commit `5d5be2a` pattern) with the util;
-- `PresetEditorModal.render()` — selector `.babylon-preset-list`;
+- `PresetManagerModal.render()` — selector `.babylon-preset-list`;
 - `FieldMapEditorModal.render()` — selector `.babylon-field-map-list`;
 - `SyncReviewModal.render()` — walk-up scroller only;
 - `AddFromListModal.renderEntries()` — preserves the `.babylon-list-container` list scroll while typing a filter.

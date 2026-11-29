@@ -178,7 +178,7 @@ On plugin load, if old `customFieldsPublic` / `customFieldsPrivate` exist in set
 
 ---
 
-## Stage 3.7: Preset System — Visual Note Builder (NEXT)
+## Stage 3.7: Preset System — Visual Note Builder (DONE, runtime check pending)
 
 **Goal:** Replace manual template + field-map editing with a **preset system** — a single JSON sidecar per media type that is the source of truth for how notes are built and synced. Users configure fields (names, order, formatting) through a visual UI instead of editing templates/JSON by hand.
 
@@ -195,15 +195,15 @@ On plugin load, if old `customFieldsPublic` / `customFieldsPrivate` exist in set
 
 ```
 src/presets/
-├── types.ts               # PresetField, FieldFormat, MediaPreset
+├── types.ts               # PresetField, FieldFormat, MediaPreset, advanced-score key helpers
 ├── PresetStore.ts         # CRUD preset JSON files in vault, default resolution
 ├── PresetFieldFactory.ts  # Build default preset from FieldRegistry
 ├── PresetFormatter.ts     # Apply formatting flags to a raw value
 ├── PresetFrontmatter.ts   # Generate frontmatter block from preset + data
 ├── PresetTemplate.ts      # Resolve template body via preset aliases
 └── ui/
-    ├── PresetEditorModal.ts  # Visual field editor (order, names, flags)
-    └── PresetPickerModal.ts  # Choose preset at note creation
+    ├── PresetManagerModal.ts  # Preset list + visual field editor
+    └── PresetPickerModal.ts   # Choose preset at note creation
 ```
 
 ### Tasks
@@ -219,13 +219,19 @@ src/presets/
 - [x] **PresetPickerModal** — choose preset at creation when multiple exist and none default
 - [x] **SyncEngine integration** — replace field map with active preset (`fields` where `sync=true`); keep field-map fallback for legacy
 - [x] **Sync + formatting** — apply field format to remote value before comparison (local is already formatted); advancedScores flattening via `detailsKeyFor`
-- [x] **PresetEditorModal** — ordered editable field list, property names, apiKey selection, sync toggles, format flags UI, preset meta (name/default/duplicate/delete)
+- [x] **PresetManagerModal** — ordered editable field list, property names, apiKey selection, sync toggles, format flags UI, preset meta (name/default/duplicate/delete)
+- [x] **Per-preset template** — optional `.md` body template stored on the preset, falling back to the media-type template
 - [x] **Settings section** — preset list per media type: create, duplicate, delete, set default, open editor (+ legacy template/field-map under `<details>`)
 - [x] **GenerateTemplateModal** — body-only mode for presets (aliases = preset `property` names)
 - [x] **i18n** — all new UI strings (en/ru)
 - [x] **Edge cases** — advancedScores (object/sub-fields), arrays (genres), custom API fields, empty values (verified via headless harness)
 - [x] **Docs** — update TEMPLATE.md, SPECIFICATION.md, ROADMAP.md
 - [ ] **Runtime test in Obsidian** — create note with a preset, run sync (rename + format), verify review modal diffs
+
+> **Headless verification (2026-11-29):** default preset construction, formatting flags,
+> renamed-property frontmatter, array lists, `advancedScores.<sub>` resolution, body aliases
+> (including legacy apiKey alias) and empty-template handling all pass. The GUI pass in a real
+> vault is still pending.
 
 ### Full TZ (data model, flows, UI spec)
 
@@ -330,38 +336,47 @@ See `SPECIFICATION.md → Section 15: Preset System`.
 ```
 obsidian-babylon-plugin/
 ├── src/
-│   ├── main.ts                    # Entry point, lifecycle
+│   ├── main.ts                    # Entry point, lifecycle, commands
 │   ├── types.ts                   # Core types
 │   ├── i18n.ts                    # Translation system
 │   ├── settings/
 │   │   ├── SettingsTab.ts         # Main settings tab
-│   │   ├── sections/              # Settings sections
-│   │   └── defaults.ts            # DEFAULT_SETTINGS
+│   │   ├── sections/              # general, media, anime, api
+│   │   ├── ui/                    # collapsible groups, field selector, folder picker
+│   │   └── defaults.ts            # DEFAULT_SETTINGS + migration
+│   ├── fields/
+│   │   ├── FieldRegistry.ts       # Registry by media type + category
+│   │   ├── index.ts               # initFields()
+│   │   └── definitions/           # shared + anime field definitions
+│   ├── presets/
+│   │   ├── PresetStore.ts         # preset JSON sidecars
+│   │   ├── PresetFieldFactory.ts  # default preset from FieldRegistry
+│   │   ├── PresetFormatter.ts     # formatting flags
+│   │   ├── PresetFrontmatter.ts   # frontmatter from preset + details
+│   │   ├── PresetTemplate.ts      # body aliases
+│   │   └── ui/                    # PresetManagerModal, PresetPickerModal
 │   ├── providers/
 │   │   ├── registry.ts            # ProviderRegistry
 │   │   ├── types.ts               # ContentProvider interface
 │   │   └── anilist.ts             # AniList (GraphQL)
 │   ├── services/
 │   │   ├── ContentService.ts      # Create/update/delete notes
-│   │   ├── TemplateService.ts     # Template rendering
-│   │   ├── AnilistSyncService.ts  # AniList sync
-│   │   └── SyncService.ts         # Base sync logic
+│   │   └── TemplateService.ts     # Legacy template rendering
+│   ├── sync/
+│   │   ├── SyncEngine.ts          # scan → compare → changes
+│   │   ├── SyncFieldMap.ts        # legacy field map
+│   │   ├── NoteIgnoreStore.ts     # per-note ignore list
+│   │   ├── fetchRemote.ts         # remote data fetch
+│   │   └── ui/                    # SyncReviewModal, FieldMapEditorModal
 │   ├── ui/
-│   │   ├── modals/
-│   │   │   ├── AddContentModal.ts # Search + add
-│   │   │   ├── AddFromListModal.ts # Import from AniList
-│   │   │   ├── ConflictModal.ts   # Sync conflict resolution
-│   │   │   └── ReviewModal.ts     # Import review
-│   │   └── views/
-│   │       └── LibraryView.ts     # (future) Widgets/view
-│   ├── utils/
-│   │   ├── sanitize.ts            # File name & HTML sanitization
-│   │   ├── fetcher.ts             # HTTP client (requestUrl)
-│   │   └── frontmatter.ts         # Frontmatter parsing/generation
+│   │   └── modals/                # AddContentModal, AddFromListModal, ConfirmModal
+│   └── utils/                     # yaml, frontmatter helpers, sanitize, fetcher, scroll, date
 ├── manifest.json
 ├── styles.css
 ├── README.md
 ├── AGENTS.md
+├── scripts/
+│   └── deploy.mjs                 # copy build artifacts into a vault
 └── docs/
     ├── ROADMAP.md
     ├── SPECIFICATION.md

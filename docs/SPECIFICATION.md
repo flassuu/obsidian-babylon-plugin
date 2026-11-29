@@ -1,7 +1,7 @@
 # Babylon — Technical Specification
 
-> **Version:** 0.5.0 (Planned: Preset System — Visual Note Builder)
-> **Last updated:** 2026-08-04
+> **Version:** 0.5.0 (Preset System — implemented, runtime check pending)
+> **Last updated:** 2026-11-29
 > **Platform:** Obsidian 1.12+ (cross-platform, desktop-focused)
 > **ID:** `babylon`
 > **Language:** TypeScript (strict), bundled via esbuild → CJS → `main.js`
@@ -658,7 +658,7 @@ All UI strings stored in translation tables with en ↔ ru.
 - **0.2.0** — AniList sync, personalization, custom fields ✅ (merged into 0.1)
 - **0.3.0** — Field Registry + visual template customization ✅
 - **0.4.0** — Sync v2: Field Map, batch review, per-note ignore, property mapping ✅
-- **0.5.0** — Preset System (Visual Note Builder) — current plan
+- **0.5.0** — Preset System (Visual Note Builder) — implemented, runtime check pending
 - **0.6.0** — Multi-provider: OMDb, RAWG, Steam, books
 - **0.7.0** — Library View (widgets)
 - **0.8.0** — Steam sync
@@ -669,7 +669,7 @@ All UI strings stored in translation tables with en ↔ ru.
 
 ## 15. Preset System (v0.5.0)
 
-> **Status:** Implemented (core + UI) on branch `preset-system`. Replaces the manual template + field-map editing workflow with a visual **preset** system. Field map (Section 7) becomes legacy; SyncEngine keeps a fallback to it when no preset exists.
+> **Status:** Implemented (core + UI) in `main`; headless verification passed 2026-11-29, GUI pass in a real vault still pending. Replaces the manual template + field-map editing workflow with a visual **preset** system. Field map (Section 7) becomes legacy; SyncEngine keeps a fallback to it when no preset exists.
 
 ### 15.1 Goal
 
@@ -715,6 +715,7 @@ interface MediaPreset {
   name: string;
   isDefault: boolean;
   fields: PresetField[];   // ordered by `order`
+  template?: string;       // optional .md body template, falls back to the media-type template
 }
 
 interface PresetCollection {
@@ -771,37 +772,50 @@ per note:
 - Formatting is applied to the **remote** side before comparison — the local file already holds formatted values.
 - **`advancedScores`:** each sub-value is its own preset field with `apiKey = advancedScores.<Name>`. Values resolve via the provider's flat key `advancedScore_<camel>` (`detailsKeyFor()`), falling back to scanning the raw `advancedScores` object. Sync lookups use the camelized remote key (`remoteKeyFor()` → `advancedScores.<camel>`).
 
-### 15.7 UI — PresetEditorModal
+### 15.7 UI — `PresetManagerModal`
+
+**List view** (title "Preset Editor"):
 
 ```
-┌───────────────────────────────────────────────┐
-│  Preset: Anime — Main   [is default]          │
+┌─ Preset Editor ───────────────────────────────┐
+│  Create, select, edit and delete presets…     │
+│  [+ Create preset]                            │
 │  ─────────────────────────────────────────────│
-│  + Add field      [Duplicate] [Delete] [Save] │
-│  ─────────────────────────────────────────────│
-│  ⇅ 1. EpisodeWatched   apiKey=progress  [sync]│
-│  ⇅ 2. rating           apiKey=score     [sync]│
-│  ⇅ 3. status           apiKey=myStatus  [sync]│
-│       ▾ formatting                            │
-│         case: capitalize                       │
-│         valueMap: PLANNING → Planning  [+]    │
-│         date:  YYYY-MM-DD                      │
-│         number: 100 → 10, round 1              │
-│  ⇅ 4. story             apiKey=advancedScores  │
-│  ─────────────────────────────────────────────│
+│  Default  Name                  Actions       │
+│   (•)     Main  · 21 fields · no template     │
+│                                 [edit][copy][x]│
+└───────────────────────────────────────────────┘
 ```
 
-- Each row: drag to reorder; editable `property` (frontmatter name == alias); `apiKey` select from FieldRegistry (or custom input); `sync` toggle; expandable formatting block.
-- Validation: unique `property` names, non-empty, valid `apiKey`.
-- Top bar: preset `name`, `isDefault` toggle, duplicate/delete, Save & Close.
+**Editor view** (opened by edit / create):
+
+```
+┌─ ‹ Preset: Main ──────────────────────────────┐
+│  Name      [main-preset          ]            │
+│  Template  [Templates/main.md] [pick] [+ new] │
+│  ─────────────────────────────────────────────│
+│  Fields                        [+ Add field]  │
+│  Row│ Property │ API key │ Type │ Sync │ Act. │
+│  ⇅  │ progress │ progress│ number│ [x] │ ▾ ✕  │
+│  ⇅  │ rating   │ score   │ number│ [x] │ ▾ ✕  │
+│       ▾ format: case · value map · date · number
+│  ─────────────────────────────────────────────│
+│                          [Save]  [Cancel]     │
+└───────────────────────────────────────────────┘
+```
+
+- Rows: drag handle to reorder; editable `property` (frontmatter name == template alias); `apiKey` picked from FieldRegistry via a fuzzy field picker (`+ Add field` opens a categorized quick pick, personal fields locked while personalization is off); editable `type`; `sync` toggle; chevron expands the formatting block; trash removes the row.
+- Formatting block: `case` select, `valueMap` from → to rows (add/remove), `dateFormat` select, `number` scale (from → to, round).
+- Validation: preset name required and unique, `property` and `apiKey` non-empty, `property` unique; errors surface as inline highlighting plus a notice.
+- Per preset: `template` file picker (create/open a draft, fall back to the media-type template), `isDefault` flag enforced to a single preset per media type.
+- All field-level interactions re-render only the inner field list through `preserveReRenderState`, so scroll position and input focus survive.
 
 ### 15.8 Settings integration
 
-Per media type, a **Presets** section:
-- List existing presets (name, default badge, field count)
-- Buttons per preset: Edit (opens modal), Set default, Duplicate, Delete
-- "Create preset" button → generates default from FieldRegistry and opens editor
-- Current Field Map section marked as legacy/deprecated (hidden behind a "Legacy" toggle)
+Inside the Anime settings section, a **Presets** group:
+- One row with a button that opens `PresetManagerModal`; the list view holds create/edit/duplicate/delete/set-default
+- Per-preset field count and template path shown next to the name
+- Current Field Map section marked as legacy (behind the legacy `<details>` block)
 
 ### 15.9 Edge cases
 
