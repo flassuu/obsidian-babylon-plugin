@@ -23,9 +23,9 @@ This repository already implements parts of this skill. Read them before adding 
 
 Rules that follow from the project conventions:
 
-- New CSS **must** consume `--babylon-*` tokens for colours, borders, radii and
-  motion. A component is migrated as a whole when it is touched, so never mix
-  raw Obsidian colour variables and `--babylon-*` inside one component block.
+- `styles.css` is fully tokenized: every colour, border, radius and transition
+  goes through `--babylon-*`. Keep it that way; raw Obsidian colour variables
+  are allowed only inside the `.babylon-scope` token block itself.
 - Nested settings groups use `createCollapsible()`, not `<details>`, and toggles
   in headers use `createObsidianToggle()`.
 - When a change reveals or hides settings, toggle a class on a dedicated

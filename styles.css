@@ -1177,7 +1177,7 @@
 	opacity: 0;
 	visibility: hidden;
 	pointer-events: none;
-	z-index: 100;
+	z-index: var(--layer-tooltip);
 	transition: opacity var(--babylon-transition);
 }
 .babylon-tip-icon:hover::after {
@@ -1637,7 +1637,7 @@
 	justify-content: flex-end;
 }
 
-/* ── Preset Manager: back button (mirrors the close ✕ at the top-left) ── */
+/* ── Preset Manager: back button (mirrors the close button at the top-left) ── */
 
 /* override any theme button styles that might add a visible background/border */
 .babylon-preset-manager-modal .modal-title {

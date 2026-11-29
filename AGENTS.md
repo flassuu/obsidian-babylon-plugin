@@ -60,8 +60,8 @@ work; it is the design contract, not a suggestion.
   `setIcon()`; brand marks that Lucide lacks are the only exception.
 - Every raw `<button>` gets `type="button"`. Interactive actions are buttons,
   not anchors with `href="#"`.
-- No hardcoded colours. Rules consume `--babylon-*` tokens defined on
-  `.babylon-scope`; migrate a component completely when you touch it.
+- No hardcoded colours. Every rule consumes `--babylon-*` tokens defined on
+  `.babylon-scope`; raw Obsidian colour variables belong only in that block.
 - Accordion headers expose `aria-expanded` and keyboard activation, and fold
   through a class instead of destroying their contents.
 - Check the result with `npm run build` and `npm run lint`.

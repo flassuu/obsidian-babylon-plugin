@@ -75,10 +75,10 @@
 - [ ] Runtime pass in Obsidian:
   - [ ] AniList: create a note from a preset, run sync, verify review diffs
   - [ ] OMDb: add a movie and a series with a valid API key
-- [ ] Version `1.0.0` in `manifest.json`/`versions.json`
-- [ ] CHANGELOG `[1.0.0]` entry
-- [ ] README with screenshots and OMDb setup
-- [ ] GitHub release action that attaches `main.js`, `manifest.json`, `styles.css`
+- [x] Version `1.0.0` in `manifest.json`/`versions.json`
+- [x] CHANGELOG `[1.0.0]` entry
+- [ ] README screenshots (OMDb setup is documented)
+- [x] GitHub release action that attaches `main.js`, `manifest.json`, `styles.css`
 - [ ] Submit to Obsidian Community Plugins
 
 ---
