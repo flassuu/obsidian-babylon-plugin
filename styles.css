@@ -53,6 +53,11 @@
 	padding: 0.5em 0;
 }
 
+/* long paths, URLs and values must not blow out narrow panes */
+.babylon-scope p {
+	overflow-wrap: anywhere;
+}
+
 .babylon-search-meta {
 	color: var(--babylon-text-secondary);
 	font-size: 0.9em;

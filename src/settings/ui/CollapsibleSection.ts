@@ -73,6 +73,8 @@ export function createCollapsible(
 		const toggle = (): void => applyState(!group.classList.contains('is-open'));
 		header.addEventListener('click', toggle);
 		header.addEventListener('keydown', (event) => {
+			// only the header itself: keys typed inside a header control must pass through
+			if (event.target !== header) return;
 			if (event.key !== 'Enter' && event.key !== ' ') return;
 			event.preventDefault();
 			toggle();
