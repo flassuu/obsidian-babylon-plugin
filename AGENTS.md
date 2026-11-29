@@ -3,8 +3,8 @@
 ## What this is
 
 An Obsidian plugin that builds a media library inside the vault: search a
-provider, create a note from a template or preset, keep metadata in sync.
-Currently AniList only.
+provider (AniList, OMDb, RAWG), create a note from a visual preset, edit its
+metadata in a form, and keep AniList progress in two-way sync.
 
 ## Commands
 
@@ -13,6 +13,7 @@ Currently AniList only.
 | dev build (watch) | `npm run dev` |
 | production build | `npm run build` — typecheck plus esbuild |
 | lint | `npm run lint` |
+| tests | `npm test` |
 | deploy to a vault | `npm run deploy` |
 | bump version | `npm run version` |
 
@@ -24,16 +25,20 @@ Currently AniList only.
 src/
   main.ts        plugin entry, command registration
   types.ts       shared types: MediaType, ProviderId, SearchResult, MediaDetails
-  providers/     one module per source, registered in a registry
-  services/      note creation, sync, request handling
-  sync/          AniList -> vault sync, field mapping, batching
-  presets/       preset model and storage
-  fields/        custom field definitions
-  settings/      settings tab
-  ui/            modals, pickers, previews
+  providers/     one module per source, registered in a registry; list sync and
+                 write-back are optional provider capabilities
+  services/      note creation
+  sync/          merge engine, base/queue store, notes bridge, review modal
+  presets/       preset model, storage, formatting, editor
+  fields/        field registry and per-media definitions
+  settings/      tabbed settings page and UI helpers
+  ui/            add-content modals and the metadata form
+  rendering/     banner and cover code blocks
+  utils/         YAML, frontmatter, dates, sanitising, scrolling
   i18n.ts        EN and RU strings
-  constants.ts   ids, defaults
-docs/            specification, roadmap, changelog, API notes
+tests/           Vitest suite and the Obsidian stub
+preview/         README screenshots
+docs/            specification, roadmap, changelog, field standard, API notes
 ```
 
 ## Rules
@@ -72,10 +77,10 @@ work; it is the design contract, not a suggestion.
 ## Docs
 
 `docs/` is the only place for explanations: `SPECIFICATION.md`, `ROADMAP.md`,
-`CHANGELOG.md`, `FIELD_STANDARD.md`, `api/anilist.md`, `TEMPLATE.md`,
-`BUGLOG.md`. When behaviour changes, update the file that owns it in the same
-commit. The old `.opencode/AGENTS.md` is archived under `docs/archive/` and is
-not an instruction.
+`CHANGELOG.md`, `FIELD_STANDARD.md`, `TEMPLATE.md`, `BUGLOG.md` and `api/`
+(AniList, RAWG, HowLongToBeat). When behaviour changes, update the file that
+owns it in the same commit. The old `.opencode/AGENTS.md` is archived under
+`docs/archive/` and is not an instruction.
 
 ## Vault context
 

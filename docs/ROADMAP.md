@@ -3,9 +3,11 @@
 > **Name:** Babylon (Obsidian Babylon Plugin)
 > **ID:** `babylon`
 > **Goal:** build a media library inside the vault — search a provider, create a
-> note from a visual preset, keep selected fields in sync (one way).
-> **Current target:** v1.1 — form editor, tabbed settings and two-way sync for AniList.
-> **Next:** v1.2 — games via RAWG and HowLongToBeat.
+> note from a visual preset, edit metadata in a form, and keep selected fields
+> in sync.
+> **Current release:** 1.0.0 — AniList, OMDb and RAWG end to end, the metadata
+> form and two-way AniList sync.
+> **Next:** 1.1 — more providers, books and manga, a library view.
 
 ---
 
@@ -13,22 +15,24 @@
 
 | Capability | Status |
 |---|---|
-| AniList search, details, OAuth, personal list import | ✅ |
-| Presets: visual field editor, formatting, per-preset template | ✅ |
-| Note creation from a preset (frontmatter + template body) | ✅ |
-| One-way sync with batch review and per-note ignores | ✅ |
-| OMDb search and details for movies and series | ✅ |
-| Provider-agnostic core (list sync is a provider capability) | ✅ |
-| Tabbed settings page + Manga placeholder | ✅ |
-| Form editor with rating widgets | ✅ |
-| Two-way sync with AniList (write-back) | ✅ |
-| Banner / cover code blocks | ✅ |
-| Movie/series personal tracking fields | ✅ |
-| Games via RAWG: search, details, cover/banner, metadata | ✅ |
-| HowLongToBeat completion times (best-effort) | ✅ |
-| Game personal tracking fields (local) | ✅ |
-| Runtime pass in Obsidian (AniList + OMDb) | ⏳ pending |
-| Community plugin release (version 1.0.0, screenshots, release action) | ⏳ pending |
+| AniList search, details, OAuth, personal list import | Done |
+| Presets: visual field editor, formatting, per-preset template | Done |
+| Note creation from a preset (frontmatter + template body) | Done |
+| Review-first sync with batch review and per-note ignores | Done |
+| OMDb search and details for movies and series | Done |
+| Provider-agnostic core (list sync is a provider capability) | Done |
+| Tabbed settings page + Books/Manga placeholders | Done |
+| Form editor with rating widgets | Done |
+| Two-way sync with AniList (write-back, conflicts, queue) | Done |
+| Banner / cover code blocks | Done |
+| Movie/series personal tracking fields | Done |
+| Games via RAWG: search, details, cover/banner, metadata | Done |
+| HowLongToBeat completion times (best-effort) | Done |
+| Game personal tracking fields (local) | Done |
+| Runtime pass in Obsidian: anime, form, games, list import | Done (see `preview/`) |
+| Runtime pass in Obsidian: OMDb movie and series with a live key | Pending |
+| Community plugin release (1.0.0, screenshots, release action) | In progress |
+| Submit to Obsidian Community Plugins | Pending owner action |
 
 ---
 
@@ -47,7 +51,7 @@
 - Surgical frontmatter updates that keep quoting, arrays and comments.
 - Property-name resolution (property → key → case-insensitive).
 
-### Presets (former stage 3.7)
+### Presets
 - Single source of truth per media type: `{templateFolder}/{mediaType}.preset.json`.
 - Fields with editable property names, order, type, sync flag and formatting
   (value map, case, date format, number scaling).
@@ -55,7 +59,6 @@
   preset property names.
 - `PresetManagerModal` (list + editor), `PresetPickerModal`, per-preset template.
 - Auto-generation on first use and a readable default body.
-- Verified headlessly; a GUI pass in a real vault is still pending (see Release).
 
 ### Core refactor (v1.0 foundation)
 - List sync is a provider capability (`ListSyncAdapter`); the engine and
@@ -74,79 +77,37 @@
 - Provider picker for media types, media type passed through search.
 - Default presets for movie/series; movies enabled by default.
 
+### Phase 2 — Form editor, tabs, two-way sync
+- Browser-style media tabs built once and switched with a class.
+- Banner / cover code blocks and a shared image resolver.
+- Schema-driven metadata form with widgets, rating stars and surgical writes.
+- Two-way AniList sync: `SaveMediaListEntry`, three-way merge, queue, review
+  modal with pulls, pushes and conflicts.
+- Movie/series personal fields, local only.
+
+### Phase 3 — Games
+- `game` field set and `RawgProvider`; the numeric RAWG id is `sourceId`.
+- HowLongToBeat enrichment with a timeout and silent degradation.
+- Games settings tab and local tracking fields.
+- Custom preset fields synced through the managed AniList notes block.
+- Advanced scores stored as flat `aS_<sub>` keys and written back into AniList's
+  ordered array.
+
 ---
 
-## Release v1.0
+## Release 1.0.0
 
-- [x] OMDb provider and video fields
-- [x] Vitest suite, type-checked tests
-- [x] Specification, roadmap and template docs refreshed
-- [ ] Runtime pass in Obsidian:
-  - [ ] AniList: create a note from a preset, run sync, verify review diffs
-  - [ ] OMDb: add a movie and a series with a valid API key
+- [x] AniList, OMDb and RAWG providers end to end
+- [x] Presets, templates and the metadata form
+- [x] Two-way AniList sync with review, queue and conflicts
+- [x] Vitest suite (115 tests), type-checked tests
+- [x] Specification, roadmap, changelog, field standard and README refreshed
+- [x] README screenshots in `preview/`
 - [x] Version `1.0.0` in `manifest.json`/`versions.json`
 - [x] CHANGELOG `[1.0.0]` entry
-- [ ] README screenshots (OMDb setup is documented)
 - [x] GitHub release action that attaches `main.js`, `manifest.json`, `styles.css`
+- [ ] Runtime pass in Obsidian for OMDb (add a movie and a series with a live key)
 - [ ] Submit to Obsidian Community Plugins
-
----
-
-## Phase 2 — Form editor, tabs, two-way sync
-
-Built on top of v1.0. Each stage compiles, is linted, has tests and updates the
-docs in the same change.
-
-### A — Tabbed settings + Manga
-- Browser-style tabs: General, Anime, Movies & Series, Games, Books, Manga.
-- Panels are built once; switching only toggles a class (`createTabs`).
-- Movie and Series share one tab with two sub-groups.
-- `manga` added to `MediaType` as a "coming soon" placeholder.
-
-### B — Banner / cover
-- `babylon-banner` / `babylon-cover` code blocks resolve an image URL from
-  frontmatter (`banner`, legacy `bannerImage`, `cover`, or an explicit property).
-- The same resolver feeds the form header.
-
-### C — Form editor
-- `MediaFormModal`: preset + frontmatter → form schema (`buildFormSchema`).
-- Widgets: text, textarea, number, date, checkbox, list, select, rating.
-- Only changed fields are written back, surgically.
-- Opened after adding content and by the `Edit metadata` command.
-
-### D — Two-way sync (AniList)
-- `ListWriteAdapter.saveEntry` → `SaveMediaListEntry`.
-- Three-way merge (`base` / `local` / `remote`) with `pull` / `push` / `conflict`.
-- JSON sidecar `{templateFolder}/.babylon-sync.json`: merge base + pending queue.
-- Review modal shows pulls, pushes and conflicts; conflicts choose a direction.
-
-### E — Movie/series personal fields
-- Watch status, my score, progress, review, start/finish dates, rewatch count.
-- Local only: OMDb has no user list, so there is nothing to write back.
-
----
-
-## Phase 3 — Games (RAWG + HowLongToBeat)
-
-### A — Game fields and provider
-- `game` field set spanning identity, info, ratings, time and personal groups;
-  cover and banner come from RAWG, completion times from HLTB.
-- `RawgProvider`: search and details, `buildRawgDetails()` flattening nested
-  RAWG arrays; the numeric RAWG `id` is the stable `sourceId`, the `slug` builds
-  the source URL.
-- RAWG API key in settings; the provider registers for the `game` type.
-
-### B — HowLongToBeat enrichment
-- Best-effort `fetchHltbTimes()` with a short timeout; any failure returns no
-  data and never blocks note creation.
-- `games.hltbEnabled` switch in the Games tab.
-
-### C — Games settings and local tracking
-- Games tab: enable switch, provider, output folder, presets and the HLTB
-  switch.
-- Local tracking: backlog / wishlist / playing / completed / paused / dropped /
-  replaying, score, progress, review, dates, replay count and played-on
-  platform. RAWG has no tracked user list, so nothing is written back.
 
 ---
 
@@ -157,15 +118,14 @@ Ordered by expected value; not a commitment.
 1. **More providers**
    - Steam store (games, no key).
    - Google Books / OpenLibrary, and a combined book aggregator.
+   - Manga through AniList, so the Manga tab becomes usable.
    - Register fields per media type; the core already supports it.
 2. **Steam sync** — owned games, playtime, wishlist; review modal for imports.
 3. **Library view** — embeddable widgets (card grid, filters, statistics) via
    `MarkdownPostProcessor`.
-4. **Advanced-score write-back** — AniList stores advanced scores as an ordered
-   array; write them back once the per-user order is known.
-5. **Quality** — per-provider fixtures, mocked integration tests, performance
+4. **Quality** — per-provider fixtures, mocked integration tests, performance
    pass for libraries with 1000+ notes.
-6. **Nice-to-haves** — manual entry for provider-less media types, custom media
+5. **Nice-to-haves** — manual entry for provider-less media types, custom media
    types, AI tagging, share cards, public web widget.
 
 ---
@@ -176,5 +136,5 @@ Ordered by expected value; not a commitment.
   plugin.
 - Presets, not templates-with-placeholders, decide the shape of a note.
 - Providers are adapters; the core never imports a provider by name.
-- Sync is one way and review-first: nothing is overwritten silently.
+- Sync is review-first: nothing is overwritten silently.
 - A feature is done when it compiles, is linted, has tests and is documented.

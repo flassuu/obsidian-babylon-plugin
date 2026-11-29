@@ -107,7 +107,7 @@ These names mean the same thing in every media type that uses them.
 | `siteUrl` | `siteUrl` | string | AniList page |
 | `year` | `seasonYear` | number | |
 | `season` | `season` | string | |
-| `seasonInt` | `seasonNumber` | number | season number from AniList |
+| `seasonNumber` | `seasonInt` | number | season number from AniList |
 | `startDate` | `startDate` | date | airing start |
 | `endDate` | `endDate` | date | airing end |
 | `type` | `type` | string | AniList media type |

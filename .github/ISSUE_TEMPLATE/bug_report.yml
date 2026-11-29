@@ -1,0 +1,96 @@
+name: Bug report
+description: Report a crash, a broken note, a sync problem or a wrong provider value.
+title: "[Bug]: "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem. Babylon is in active
+        development, so detailed reports are especially useful.
+
+        **Do not paste API keys or AniList tokens.** Remove them from logs and screenshots.
+
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Babylon version
+      description: Settings → Babylon, or the version in `manifest.json`.
+      placeholder: 1.0.0
+    validations:
+      required: true
+
+  - type: input
+    id: obsidian-version
+    attributes:
+      label: Obsidian version and platform
+      placeholder: 1.12.0 on Linux
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Anime / AniList
+        - Movies or series / OMDb
+        - Games / RAWG or HowLongToBeat
+        - Sync
+        - Presets or templates
+        - Metadata form
+        - Settings or UI
+        - Installation or build
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The exact commands clicked and the order.
+      placeholder: |
+        1. Run "Babylon: Add content"
+        2. Pick Games and search for ...
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: What happened instead? Include the note or frontmatter when it is relevant.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console errors or logs
+      description: Open the developer console (Ctrl/Cmd+Shift+I) and paste only the relevant lines.
+      render: shell
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Drag images here. Crop out keys, tokens and private note content.
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Before submitting
+      options:
+        - label: I removed API keys, tokens and private note content from this report.
+          required: true
+        - label: I checked that the problem still happens with the latest release.
+          required: true

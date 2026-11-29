@@ -1,6 +1,6 @@
 # Babylon — Technical Specification
 
-> **Version:** 1.1.0
+> **Version:** 1.0.0
 > **Last updated:** 2026-11-29
 > **Platform:** Obsidian 1.12+ (cross-platform, desktop-focused)
 > **ID:** `babylon`
@@ -16,8 +16,8 @@ Babylon turns provider metadata into ordinary Markdown notes:
 
 ```
 provider search → MediaDetails → preset → frontmatter + template body → note
-                                                    ↑
-                              provider list sync → SyncEngine (one way)
+                                                    ↕
+                       provider list sync → SyncEngine (review-first)
 ```
 
 Design rules:
@@ -26,7 +26,9 @@ Design rules:
   mode, no field-map sidecar and no legacy field selector.
 - **The vault owns the data.** Everything is plain Markdown and JSON; deleting
   the plugin leaves the notes readable.
-- **Sync is one way.** Providers are read-only; Babylon never writes back.
+- **Sync is review-first.** Pulls, pushes and conflicts are shown before anything
+  is applied. Write-back is a provider capability; AniList has it, OMDb and RAWG
+  have no tracked user list.
 - **Providers are plugged in, not special-cased.** The core does not know about
   AniList or OMDb.
 
@@ -42,7 +44,7 @@ src/
 ├── fields/
 │   ├── FieldRegistry.ts    # registry keyed by media type
 │   ├── index.ts            # initFields() registration
-│   └── definitions/        # anime.ts, video.ts
+│   └── definitions/        # anime.ts, video.ts, game.ts
 ├── presets/
 │   ├── types.ts            # preset model + advanced-score helpers
 │   ├── PresetStore.ts      # JSON sidecars in the vault
@@ -67,6 +69,8 @@ src/
 │   ├── SyncEngine.ts       # scan → merge → changes/pushes/conflicts
 │   ├── SyncStore.ts        # merge base + pending write queue (JSON sidecar)
 │   ├── merge.ts            # pure three-way merge decisions
+│   ├── notesBridge.ts      # custom fields through the AniList notes block
+│   ├── advancedScores.ts   # flat aS_<sub> properties + legacy migration
 │   ├── NoteIgnoreStore.ts  # per-note ignored fields
 │   ├── types.ts            # change/result shapes
 │   └── ui/SyncReviewModal.ts
@@ -171,7 +175,7 @@ interface ListWriteAdapter {
   (`badFieldKeys`) instead of failing the whole query.
 - Personal data lives in `mediaListEntry` and is flattened into `MediaDetails`
   (`progress`, `score`, `myStatus`, `startedAt`, `completedAt`, `notes`,
-  `repeat`, `progressVolumes`, `advancedScores`, plus `advancedScore_<camel>`).
+  `repeat`, `progressVolumes`, `advancedScores`, plus `aS_<camel>`).
   In notes, the personal free-text field is written as `review` (the provider
   key stays `notes`, so write-back is unchanged).
 - `listSync` reads `MediaListCollection` (all) or `Media.mediaListEntry`
@@ -233,8 +237,11 @@ interface ListWriteAdapter {
   fuzzy date.
 - Score/write values are produced with `PresetFormatter.invert`, so a local
   `8.6` (from an AniList `86`) is written back as `86`.
-- Advanced scores are intentionally not written: AniList stores them as an
-  ordered array whose order is per user.
+- Advanced scores are written too: `saveEntry` fetches the entry, reads the
+  user's current ordered score array, merges changed `advancedScores.<sub>`
+  values into the matching labels with `mergeAdvancedScoreArray` and sends the
+  whole array without reordering it. When the entry has no custom score layout,
+  advanced scores are skipped and the scalar fields are still saved.
 
 ---
 
@@ -408,7 +415,7 @@ Validation: preset name required and unique, `property`/`apiKey` non-empty,
 - `buildFormSchema(mediaType, preset, frontmatter)` is pure and testable:
   it resolves a widget per preset field from `field.widget`/`def.widget`, or by
   value type, and reads values by property, then apiKey, then case-insensitively.
-- Widgets: text, textarea, number, date, checkbox, comma list, select and
+- Widgets: text, textarea, number, date, checkbox, list, select and
   rating. The rating widget has a configurable scale, a numeric input and
   clickable stars. An `advancedScores` field marked "Add to form" expands into
   one numeric input per `aS_<sub>` property found in the note.
@@ -423,12 +430,23 @@ Validation: preset name required and unique, `property`/`apiKey` non-empty,
   write through the two-way sync queue.
 - The header shows the note's banner, cover, title and subtitle.
 
+### 7.2 Commands
+
+| Command id | Label | Availability |
+|---|---|---|
+| `add-content` | Add content | Always; also the ribbon icon |
+| `add-from-list` | Add from AniList account | Registered when personalization is enabled |
+| `sync-anilist` | Sync AniList | Always; respects the sync and token settings |
+| `sync-note` | Sync this note | Active file only |
+| `edit-metadata` | Edit metadata | Active file inside an enabled media folder |
+
 ---
 
 ## 8. Sync (two-way)
 
 Sync now reconciles three values per field — `base`, `local`, `remote` — and can
-write back to AniList. OMDb has no user list, so movie/series never sync.
+write back to AniList. OMDb and RAWG have no user list, so movies, series and
+games never sync.
 
 ### 8.1 Flow
 
@@ -587,6 +605,7 @@ interface BabylonSettings {
   games: { hltbEnabled: boolean };
   noteIgnoreOverrides: Record<string, string[]>;
   media: Partial<Record<MediaType, MediaTypeSettings>>;
+  customFieldsNoticeShown?: boolean;
 }
 
 interface MediaTypeSettings {
@@ -597,10 +616,10 @@ interface MediaTypeSettings {
 }
 ```
 
-- Settings puts a standalone General block (language, date format, template
-  folder, API keys) above a single-row browser-style tab bar
+- Settings puts a standalone General block (language, time format, template
+  folder and "open form on creation") above a single-row browser-style tab bar
   (`SettingsTab` + `settings/ui/Tabs.ts`) for Anime, Movies & Series, Games,
-  Books and Manga.
+  Books and Manga. Provider API keys live at the very bottom of the page.
 - All panels are built once; switching tabs toggles a class, so scroll, focus
   and inner form state survive.
 - Movies & Series share one tab with two sub-groups, each with its own provider,
@@ -664,10 +683,12 @@ All UI follows the `obsidian-native-ui` skill:
 
 - `vitest` with a stubbed `obsidian` module (`tests/mocks/obsidian.ts`).
 - `npm test` runs the suite; `npm run test:watch` for development.
-- Covered: preset formatting/frontmatter/body, `PresetFormatter.invert`, YAML
-  helpers, sync comparison and application, three-way merge decisions, the sync
-  store (base + queue), push-value mapping (`buildSaveVariables`), the form
-  schema, image resolution, legacy migration, OMDb mapping and i18n parity.
+- 115 tests across 19 files cover preset formatting/frontmatter/body,
+  `PresetFormatter.invert`, YAML helpers, tag normalization, sync comparison and
+  application, three-way merge decisions, the sync store (base + queue),
+  push-value mapping (`buildSaveVariables`), the notes bridge, advanced-score
+  properties, the form schema, image resolution, legacy migration, field-standard
+  naming, OMDb and RAWG mapping, HowLongToBeat matching and i18n parity.
 - `tsc` type-checks `src/`, `tests/` and `vitest.config.ts`.
 
 ---
@@ -682,15 +703,20 @@ stages but those numbers are not versions.
 - `npm run deploy -- --vault <path>` copies `main.js`, `styles.css`,
   `manifest.json` into `<vault>/.obsidian/plugins/babylon` (symlinked plugin
   folders are recognised and skipped).
-- `docs/CHANGELOG.md` follows Keep a Changelog.
+- `.github/workflows/lint.yml` builds, tests and lints on every push.
+- `.github/workflows/release.yml` runs on a version tag, builds the plugin,
+  attests build provenance and creates a draft GitHub release with `main.js`,
+  `manifest.json` and `styles.css`.
+- `docs/CHANGELOG.md` follows Keep a Changelog; `preview/` holds the README
+  screenshots.
 
 ---
 
-## 14. Out of scope for 1.1
+## 14. Out of scope for 1.0
 
-- Additional providers (Steam, Google Books, OpenLibrary).
+- Additional providers (Steam, Google Books, OpenLibrary) and the Books/Manga
+  tabs.
 - Steam library import and playtime sync.
 - Library view widgets and statistics.
 - Write-back for providers other than AniList.
-- Advanced-score write-back (AniList stores them as a per-user ordered array).
 - AI tagging, shared cards, public web widget.
