@@ -1,3 +1,4 @@
+/* eslint-disable prefer-spread -- PresetFormatter#apply is a method, not Function#apply */
 import { describe, expect, it } from 'vitest';
 import { TFile } from 'obsidian';
 import { initFields } from '../src/fields';
@@ -176,3 +177,5 @@ describe('renderPresetBody', () => {
 		expect(await renderPresetBody(emptyApp as never, 'Templates/none.md', details, preset)).toBe('');
 	});
 });
+
+/* eslint-enable prefer-spread -- end of PresetFormatter#apply calls */

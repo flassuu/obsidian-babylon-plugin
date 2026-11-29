@@ -1,5 +1,6 @@
 // Minimal runtime stub of the Obsidian API for unit tests.
 // Only the surface touched by the tested modules is implemented.
+// The stub never touches the DOM: tests run in a plain node environment.
 
 export class App {}
 
@@ -25,8 +26,8 @@ export class TFolder {
 
 export class Modal {
 	app: App;
-	contentEl: HTMLElement = document.createElement('div');
-	titleEl: HTMLElement = document.createElement('div');
+	contentEl = {} as HTMLElement;
+	titleEl = {} as HTMLElement;
 
 	constructor(app: App) {
 		this.app = app;
@@ -36,12 +37,12 @@ export class Modal {
 	close(): void {}
 }
 
-export class SuggestModal<T> extends Modal {
+export class SuggestModal extends Modal {
 	setPlaceholder(_text: string): void {}
 	setInstructions(_instructions: unknown[]): void {}
 }
 
-export class FuzzySuggestModal<T> extends SuggestModal<T> {}
+export class FuzzySuggestModal extends SuggestModal {}
 
 export class Notice {
 	constructor(_message: string) {}
@@ -61,7 +62,7 @@ export class Setting {
 }
 
 export class TextComponent {
-	inputEl: HTMLInputElement = document.createElement('input');
+	inputEl = {} as HTMLInputElement;
 	setPlaceholder(_text: string): this { return this; }
 	setValue(_value: string): this { return this; }
 	onChange(_cb: (value: string) => void): this { return this; }
