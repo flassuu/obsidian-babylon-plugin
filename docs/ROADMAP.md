@@ -31,7 +31,7 @@
 | Game personal tracking fields (local) | Done |
 | Runtime pass in Obsidian: anime, form, games, list import | Done (see `preview/`) |
 | Runtime pass in Obsidian: OMDb movie and series with a live key | Pending |
-| Community plugin release (1.0.0, screenshots, release action) | In progress |
+| Community plugin release (1.0.0, screenshots, release action) | Done |
 | Submit to Obsidian Community Plugins | Pending owner action |
 
 ---
@@ -106,6 +106,7 @@
 - [x] Version `1.0.0` in `manifest.json`/`versions.json`
 - [x] CHANGELOG `[1.0.0]` entry
 - [x] GitHub release action that attaches `main.js`, `manifest.json`, `styles.css`
+- [x] Tag `1.0.0` and publish the GitHub release
 - [ ] Runtime pass in Obsidian for OMDb (add a movie and a series with a live key)
 - [ ] Submit to Obsidian Community Plugins
 
