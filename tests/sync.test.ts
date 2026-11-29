@@ -163,4 +163,11 @@ describe('SyncEngine (preset mode)', () => {
 		expect(result.changes[0]!.changes.some((c) => c.fieldKey === 'progress')).toBe(false);
 		expect(result.changes[0]!.changes).toHaveLength(2);
 	});
+
+	it('does nothing when the media type has no preset', async () => {
+		const { engine, remote, files } = makeHarness();
+		files.delete('Templates/anime.preset.json');
+		const result = await engine.syncAll('anime', remote);
+		expect(result.changes).toHaveLength(0);
+	});
 });

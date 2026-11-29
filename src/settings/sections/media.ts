@@ -32,14 +32,7 @@ function ensureMediaSettings(plugin: BabylonPlugin, key: MediaType): void {
 			folder: '',
 			provider: null,
 			templatePath: '',
-			selectedFields: [],
-			customFieldNames: [],
-			templateMode: 'simple',
 		};
-	} else {
-		if (!('selectedFields' in existing)) (existing as Record<string, unknown>).selectedFields = [];
-		if (!('customFieldNames' in existing)) (existing as Record<string, unknown>).customFieldNames = [];
-		if (!('templateMode' in existing)) (existing as Record<string, unknown>).templateMode = 'simple';
 	}
 }
 

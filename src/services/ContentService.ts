@@ -1,6 +1,5 @@
 import { Notice, TFile, type App } from 'obsidian';
 import type { BabylonSettings, MediaDetails, MediaType } from '../types';
-import { TemplateService } from './TemplateService';
 import { sanitizeFilename } from '../utils/sanitize';
 import { tr } from '../i18n';
 import { ConfirmModal } from '../ui/modals/ConfirmModal';
@@ -9,19 +8,22 @@ import {
 	makePresetPath,
 	loadPresets,
 	resolveActivePreset,
+	makeCollection,
+	savePresets,
+	buildDefaultPreset,
 	buildFrontmatter,
 	renderPresetBody,
+	renderPresetBodyText,
+	defaultBodyTemplate,
 } from '../presets';
 import { PresetPickerModal } from '../presets/ui/PresetPickerModal';
 
 // creates and manages note files for tracked media
 export class ContentService {
 	private app: App;
-	private templateService: TemplateService;
 
 	constructor(app: App) {
 		this.app = app;
-		this.templateService = new TemplateService(app);
 	}
 
 	// create a note file from media details, rendering through the user's template
@@ -58,25 +60,15 @@ export class ContentService {
 		}
 
 		// hybrid render: preset generates the frontmatter, the .md template only
-		// provides the body. fall back to the legacy full-template render when the
-		// media type has no preset.
+		// provides the body
 		const preset = await this.resolvePreset(type, settings);
-		let rendered: string;
-		if (preset) {
-			const fm = buildFrontmatter(details, preset);
-			const body = await renderPresetBody(
-				this.app,
-				preset.template ?? mediaSettings.templatePath,
-				details,
-				preset,
-			);
-			rendered = `---\n${fm}\n---\n${body}`;
-		} else {
-			rendered = await this.templateService.render(
-				mediaSettings.templatePath,
-				details,
-			);
-		}
+		if (!preset) return null;
+		const fm = buildFrontmatter(details, preset);
+		const templatePath = preset.template ?? mediaSettings.templatePath;
+		const body = templatePath
+			? await renderPresetBody(this.app, templatePath, details, preset)
+			: renderPresetBodyText(defaultBodyTemplate(preset), details, preset);
+		const rendered = `---\n${fm}\n---\n${body}`;
 
 		try {
 			let file: TFile | null = null;
@@ -108,13 +100,20 @@ export class ContentService {
 
 	// resolve which preset to use when creating a note: the marked default,
 	// the only one, or let the user pick when several exist without a default.
+	// a media type with no preset gets one generated from the field registry.
 	private async resolvePreset(
 		type: MediaType,
 		settings: BabylonSettings,
 	): Promise<MediaPreset | null> {
 		const path = `${settings.templateFolder}/${makePresetPath(type)}`;
-		const collection = await loadPresets(this.app, path);
-		if (!collection || collection.presets.length === 0) return null;
+		let collection = await loadPresets(this.app, path);
+
+		if (!collection || collection.presets.length === 0) {
+			await this.ensureFolder(settings.templateFolder);
+			const preset = buildDefaultPreset(type);
+			collection = makeCollection(type, [preset]);
+			await savePresets(this.app, path, collection);
+		}
 
 		const active = resolveActivePreset(collection);
 		if (!active) return null;

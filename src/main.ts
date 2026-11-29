@@ -6,14 +6,22 @@ import { ContentService } from './services/ContentService';
 import { AddContentModal } from './ui/modals/AddContentModal';
 import { AddFromListModal } from './ui/modals/AddFromListModal';
 import { setLocale, tr } from './i18n';
-import { DEFAULT_SETTINGS, migrateSettings } from './settings/defaults';
+import { DEFAULT_SETTINGS, migrateSettings, collectLegacyFieldSelection } from './settings/defaults';
 import type { BabylonSettings, ContentProvider, MediaType } from './types';
 import { initFields } from './fields';
 import { getFields } from './fields/FieldRegistry';
 import { SyncEngine, extractSourceId } from './sync';
 import type { NoteSyncChange } from './sync';
 import { SyncReviewModal } from './sync/ui/SyncReviewModal';
-import { loadPresets, resolveActivePreset, makePresetPath, isAdvancedScoreKey } from './presets';
+import {
+	loadPresets,
+	resolveActivePreset,
+	makePresetPath,
+	makeCollection,
+	savePresets,
+	buildPresetFromSelection,
+	isAdvancedScoreKey,
+} from './presets';
 
 class TypePickerModal extends Modal {
 	constructor(
@@ -87,11 +95,14 @@ export default class BabylonPlugin extends Plugin {
 	registry = new ProviderRegistry();
 	contentService!: ContentService;
 	anilistProvider!: AnilistProvider;
+	private legacyFieldSelection: string[] = [];
 
 	async onload() {
 		await this.loadSettings();
 		setLocale(this.settings.language);
 		initFields();
+
+		await this.migrateLegacySelection();
 
 		this.contentService = new ContentService(this.app);
 
@@ -146,9 +157,10 @@ export default class BabylonPlugin extends Plugin {
 	onunload(): void {}
 
 	async loadSettings(): Promise<void> {
-		const data = (await this.loadData()) as Partial<BabylonSettings> | null;
+		const data = (await this.loadData()) as Record<string, unknown> | null;
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, data ?? {});
 		if (data) {
+			this.legacyFieldSelection = collectLegacyFieldSelection(data);
 			migrateSettings(this.settings, data);
 		}
 	}
@@ -157,44 +169,68 @@ export default class BabylonPlugin extends Plugin {
 		await this.saveData(this.settings);
 	}
 
+	// turn a pre-preset field selection into a default preset, once
+	private async migrateLegacySelection(): Promise<void> {
+		if (this.legacyFieldSelection.length === 0) return;
+		this.legacyFieldSelection = [];
+
+		const path = `${this.settings.templateFolder}/${makePresetPath('anime')}`;
+		const existing = await loadPresets(this.app, path);
+		if (existing && existing.presets.length > 0) return;
+
+		try {
+			await this.ensureVaultFolder(this.settings.templateFolder);
+			const preset = buildPresetFromSelection('anime', this.legacyFieldSelection);
+			await savePresets(this.app, path, makeCollection('anime', [preset]));
+			new Notice(tr('notice-preset-migrated'));
+		} catch (err) {
+			console.error('Babylon: Failed to migrate the legacy field selection', err);
+		}
+	}
+
+	private async ensureVaultFolder(folder: string): Promise<void> {
+		if (!folder) return;
+		let current = '';
+		for (const part of folder.split('/')) {
+			current = current ? `${current}/${part}` : part;
+			if (!this.app.vault.getAbstractFileByPath(current)) {
+				await this.app.vault.createFolder(current).catch(() => undefined);
+			}
+		}
+	}
+
 	async updateAnilistProvider(): Promise<void> {
 		this.anilistProvider.setAccessToken(this.settings.anilistAuth.accessToken);
 		const keys = await this.getRequestedFieldKeys('anime');
 		this.anilistProvider.setRequestedFields(keys, !!this.settings.anilistAuth.accessToken);
 	}
 
-	// the fields requested in GraphQL come from the active preset's apiKeys;
-	// falls back to the legacy selected/custom fields when no preset exists.
+	// the fields requested in GraphQL come from the active preset's apiKeys
 	private async getRequestedFieldKeys(type: MediaType): Promise<string[]> {
 		const path = `${this.settings.templateFolder}/${makePresetPath(type)}`;
 		const collection = await loadPresets(this.app, path);
 		const preset = resolveActivePreset(collection);
-		if (preset) {
-			const defs = getFields(type);
-			const keys = new Set<string>();
-			for (const f of preset.fields) {
-				// internal identity fields are never GraphQL fields
-				if (f.apiKey === 'sourceId' || f.apiKey === 'provider') continue;
+		if (!preset) return [];
 
-				const key = isAdvancedScoreKey(f.apiKey)
-					? 'advancedScores'
-					: f.apiKey.replace(/[^a-zA-Z0-9_]/g, '');
-				if (!key) continue;
+		const defs = getFields(type);
+		const keys = new Set<string>();
+		for (const f of preset.fields) {
+			// internal identity fields are never GraphQL fields
+			if (f.apiKey === 'sourceId' || f.apiKey === 'provider') continue;
 
-				// derived fields (title_en/jp/ro/ru, originalTitle) have no
-				// direct GraphQL field; they come from other fields
-				const def = defs.find((d) => d.key === key);
-				if (def && !def.graphql) continue;
+			const key = isAdvancedScoreKey(f.apiKey)
+				? 'advancedScores'
+				: f.apiKey.replace(/[^a-zA-Z0-9_]/g, '');
+			if (!key) continue;
 
-				keys.add(key);
-			}
-			return [...keys];
+			// derived fields (title_en/jp/ro/ru, originalTitle) have no
+			// direct GraphQL field; they come from other fields
+			const def = defs.find((d) => d.key === key);
+			if (def && !def.graphql) continue;
+
+			keys.add(key);
 		}
-		const mediaSettings = this.settings.media[type];
-		return [...new Set([
-			...(mediaSettings?.selectedFields ?? []),
-			...(mediaSettings?.customFieldNames ?? []),
-		])];
+		return [...keys];
 	}
 
 	private pickTypeAndAdd(): void {

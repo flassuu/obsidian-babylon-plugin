@@ -1,7 +1,7 @@
 import type { MediaType } from '../types';
 import { getFields } from '../fields/FieldRegistry';
 import type { FieldDefinition } from '../fields/types';
-import type { FieldFormat, MediaPreset, PresetField } from './types';
+import type { FieldFormat, MediaPreset, PresetField, PresetFieldType } from './types';
 import { makeFieldId } from './types';
 
 // default formatting applied per field when building a fresh preset
@@ -53,4 +53,45 @@ export function buildDefaultPreset(mediaType: MediaType, name = 'Main'): MediaPr
 // pick a unique preset name, appending " (copy)" when needed
 export function makeCopyName(presetName: string): string {
 	return `${presetName} (copy)`;
+}
+
+// build a preset from an explicit list of field keys. used to migrate the
+// removed field-selector settings: always fields are kept, unknown legacy keys
+// become plain string fields, and identity fields are appended.
+export function buildPresetFromSelection(
+	mediaType: MediaType,
+	keys: string[],
+	name = 'Main',
+): MediaPreset {
+	const selected = new Set(keys);
+	const defs = getFields(mediaType);
+	const fields: PresetField[] = [];
+
+	const add = (apiKey: string, type: PresetFieldType, sync: boolean, format?: FieldFormat): void => {
+		if (fields.some((f) => f.apiKey === apiKey)) return;
+		fields.push({
+			id: makeFieldId(),
+			apiKey,
+			property: apiKey,
+			type,
+			order: fields.length,
+			sync,
+			format,
+		});
+	};
+
+	for (const def of defs) {
+		if (!def.always && !selected.has(def.key)) continue;
+		add(def.key, def.type, !!def.personal, defaultFormatFor(def));
+	}
+
+	for (const key of keys) {
+		if (defs.some((d) => d.key === key)) continue;
+		add(key, 'string', false);
+	}
+
+	add('sourceId', 'number', false);
+	add('provider', 'string', false);
+
+	return { name, isDefault: true, fields };
 }

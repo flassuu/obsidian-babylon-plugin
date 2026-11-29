@@ -6,10 +6,10 @@ export {
 	resolveActivePreset,
 	ensureSingleDefault,
 } from './PresetStore';
-export { buildDefaultPreset, makeCopyName } from './PresetFieldFactory';
+export { buildDefaultPreset, buildPresetFromSelection, makeCopyName } from './PresetFieldFactory';
 export { PresetFormatter } from './PresetFormatter';
 export { buildFrontmatter, resolveDetailsValue } from './PresetFrontmatter';
-export { renderPresetBody } from './PresetTemplate';
+export { renderPresetBody, renderPresetBodyText, defaultBodyTemplate } from './PresetTemplate';
 export {
 	PRESET_COLLECTION_VERSION,
 	makeFieldId,

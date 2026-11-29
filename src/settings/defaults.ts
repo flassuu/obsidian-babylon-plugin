@@ -1,12 +1,20 @@
-import type { BabylonSettings } from '../types';
-import { getFieldByKey } from '../fields/FieldRegistry';
+import type { BabylonSettings, MediaType } from '../types';
 
-const DEFAULT_ANIME_SELECTED = [
-	'title', 'year', 'genres', 'cover', 'format', 'episodes', 'status',
-	'averageScore', 'meanScore',
-	'progress', 'score', 'startedAt', 'completedAt', 'notes',
-	'synonyms', 'tags',
-];
+// settings shape that older plugin versions wrote to data.json
+interface LegacyMediaSettings {
+	selectedFields?: string[];
+	customFieldNames?: string[];
+}
+
+interface LegacyData {
+	anilistSync?: { enabled?: boolean; syncOnStartup?: boolean };
+	media?: Partial<Record<MediaType, LegacyMediaSettings>>;
+	anilistAuth?: {
+		customFields?: string;
+		customFieldsPublic?: string;
+		customFieldsPrivate?: string;
+	};
+}
 
 export const DEFAULT_SETTINGS: BabylonSettings = {
 	language: 'en',
@@ -21,9 +29,6 @@ export const DEFAULT_SETTINGS: BabylonSettings = {
 	anilistAuth: {
 		personalizationEnabled: false,
 		accessToken: '',
-		customFields: '',
-		customFieldsPublic: '',
-		customFieldsPrivate: '',
 	},
 	sync: {
 		enabled: false,
@@ -36,98 +41,77 @@ export const DEFAULT_SETTINGS: BabylonSettings = {
 			folder: 'Content/Anime',
 			provider: 'anilist',
 			templatePath: '',
-			selectedFields: DEFAULT_ANIME_SELECTED,
-			customFieldNames: [],
-			templateMode: 'simple',
 		},
 		movie: {
 			enabled: true,
 			folder: 'Content/Movies',
 			provider: null,
 			templatePath: '',
-			selectedFields: [],
-			customFieldNames: [],
-			templateMode: 'simple',
 		},
 		series: {
 			enabled: false,
 			folder: 'Content/Series',
 			provider: null,
 			templatePath: '',
-			selectedFields: [],
-			customFieldNames: [],
-			templateMode: 'simple',
 		},
 		game: {
 			enabled: false,
 			folder: 'Content/Games',
 			provider: null,
 			templatePath: '',
-			selectedFields: [],
-			customFieldNames: [],
-			templateMode: 'simple',
 		},
 		book: {
 			enabled: false,
 			folder: 'Content/Books',
 			provider: null,
 			templatePath: '',
-			selectedFields: [],
-			customFieldNames: [],
-			templateMode: 'simple',
 		},
 	},
 };
 
-function parseFieldList(text: string): string[] {
-	return text.split('\n')
-		.map((s) => s.trim())
-		.filter((s) => s.length > 0);
-}
+// field keys a user picked in the removed field-selector / custom-field UI.
+// collected once on load so they can be turned into a default preset.
+export function collectLegacyFieldSelection(data: unknown): string[] {
+	const d = (data ?? {}) as LegacyData;
+	const keys = new Set<string>();
 
-export function migrateSettings(settings: BabylonSettings, data: Partial<BabylonSettings>): void {
-	const oldAuth = data.anilistAuth;
-	if (!oldAuth) return;
+	const anime = d.media?.anime;
+	for (const key of anime?.selectedFields ?? []) keys.add(key);
+	for (const key of anime?.customFieldNames ?? []) keys.add(key);
 
-	const oldPublic = oldAuth.customFieldsPublic;
-	const oldPrivate = oldAuth.customFieldsPrivate;
-	const oldCustom = oldAuth.customFields;
-
-	const oldKeys = [
-		...(oldPublic ? parseFieldList(oldPublic) : []),
-		...(oldPrivate ? parseFieldList(oldPrivate) : []),
-		...(oldCustom ? parseFieldList(oldCustom) : []),
-	];
-
-	if (oldKeys.length === 0) return;
-
-	const knownKeys: string[] = [];
-	const unknownKeys: string[] = [];
-
-	for (const key of oldKeys) {
-		const def = getFieldByKey('anime', key);
-		if (def) {
-			knownKeys.push(key);
-		} else {
-			unknownKeys.push(key);
+	const auth = d.anilistAuth;
+	for (const text of [auth?.customFields, auth?.customFieldsPublic, auth?.customFieldsPrivate]) {
+		for (const line of (text ?? '').split('\n')) {
+			const key = line.trim();
+			if (key) keys.add(key);
 		}
 	}
 
-	const animeSettings = settings.media.anime;
-	if (animeSettings) {
-		animeSettings.selectedFields = knownKeys;
-		animeSettings.customFieldNames = unknownKeys;
-		animeSettings.templateMode = 'simple';
-	}
+	return [...keys];
+}
 
-	settings.anilistAuth.customFields = '';
-	settings.anilistAuth.customFieldsPublic = '';
-	settings.anilistAuth.customFieldsPrivate = '';
+export function migrateSettings(settings: BabylonSettings, data: unknown): void {
+	const d = (data ?? {}) as LegacyData;
 
-	// sync migration: transfer old anilistSync to new sync
-	const oldSync = (data as Record<string, unknown>)['anilistSync'] as Record<string, unknown> | undefined;
+	// transfer the pre-v2 sync toggles
+	const oldSync = d.anilistSync;
 	if (oldSync) {
-		settings.sync.enabled = !!oldSync['enabled'];
-		settings.sync.syncOnStartup = !!oldSync['syncOnStartup'];
+		settings.sync.enabled = !!oldSync.enabled;
+		settings.sync.syncOnStartup = !!oldSync.syncOnStartup;
 	}
+
+	// drop fields that no longer exist in the settings model so they are not
+	// written back to data.json on the next save
+	for (const media of Object.values(settings.media)) {
+		if (!media) continue;
+		const record = media as unknown as Record<string, unknown>;
+		delete record['selectedFields'];
+		delete record['customFieldNames'];
+		delete record['templateMode'];
+	}
+
+	const auth = settings.anilistAuth as unknown as Record<string, unknown>;
+	delete auth['customFields'];
+	delete auth['customFieldsPublic'];
+	delete auth['customFieldsPrivate'];
 }

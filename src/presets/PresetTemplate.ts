@@ -61,8 +61,53 @@ function stripFrontmatter(template: string): string {
 	return m ? template.slice(m[0].length) : template;
 }
 
-// render the note body from a template file: {{property}} -> formatted value.
+// render a template body string: {{property}} -> formatted value.
 // unknown placeholders are left as-is.
+export function renderPresetBodyText(
+	template: string,
+	details: MediaDetails,
+	preset: MediaPreset,
+): string {
+	const body = stripFrontmatter(template);
+	const values = buildValueMap(details, preset);
+
+	return body.replace(PLACEHOLDER_RE, (match: string, key: string): string => {
+		const trimmed = key.trim();
+		return values[trimmed] ?? match;
+	});
+}
+
+// a minimal body template used when a preset has no template file yet, so new
+// notes still get a readable body instead of frontmatter only
+export function defaultBodyTemplate(preset: MediaPreset): string {
+	const props = new Set(preset.fields.map((f) => f.property));
+	const lines: string[] = [];
+
+	lines.push(props.has('title') ? '# {{title}}' : '# Note title', '');
+
+	if (props.has('description')) {
+		lines.push('> {{description}}', '');
+	}
+
+	const meta: string[] = [];
+	if (props.has('year')) meta.push('**Year:** {{year}}');
+	if (props.has('format')) meta.push('**Format:** {{format}}');
+	if (props.has('episodes')) meta.push('**Episodes:** {{episodes}}');
+	if (props.has('averageScore')) meta.push('**Score:** {{averageScore}}');
+	if (meta.length > 0) lines.push(meta.join(' | '), '');
+
+	if (props.has('genres')) {
+		lines.push('**Genres:** {{genres}}', '');
+	}
+	if (props.has('siteUrl')) {
+		lines.push('[Source]({{siteUrl}})', '');
+	}
+
+	return lines.join('\n');
+}
+
+// render the note body from a template file: {{property}} -> formatted value.
+// unknown placeholders are left as-is. an empty or missing file yields ''.
 export async function renderPresetBody(
 	app: App,
 	templatePath: string,
@@ -82,11 +127,5 @@ export async function renderPresetBody(
 	}
 	if (!template) return '';
 
-	const body = stripFrontmatter(template);
-	const values = buildValueMap(details, preset);
-
-	return body.replace(PLACEHOLDER_RE, (match: string, key: string): string => {
-		const trimmed = key.trim();
-		return values[trimmed] ?? match;
-	});
+	return renderPresetBodyText(template, details, preset);
 }

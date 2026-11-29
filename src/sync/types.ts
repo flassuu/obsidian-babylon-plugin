@@ -1,18 +1,5 @@
 import type { MediaType } from '../types';
 
-export interface SyncFieldSetting {
-	key: string;
-	property: string;
-	type: 'number' | 'string' | 'date' | 'boolean';
-	sync: boolean;
-}
-
-export interface SyncFieldMap {
-	version: number;
-	mediaType: MediaType;
-	syncFields: SyncFieldSetting[];
-}
-
 export interface SyncFieldChange {
 	fieldKey: string;
 	propertyName: string;

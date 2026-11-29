@@ -2,8 +2,7 @@ import { App, Notice, TFile } from 'obsidian';
 import type { MediaType } from '../types';
 import type { RemoteDataMap, RemoteEntryValues } from '../types';
 import { tr } from '../i18n';
-import type { SyncFieldMap, SyncFieldChange, NoteSyncChange, SyncResult } from './types';
-import { loadFieldMap, getDefaultFieldMap, makeFieldMapPath } from './SyncFieldMap';
+import type { SyncFieldChange, NoteSyncChange, SyncResult } from './types';
 import { NoteIgnoreStore } from './NoteIgnoreStore';
 import {
 	loadPresets,
@@ -202,20 +201,7 @@ export class SyncEngine {
 				}));
 		}
 
-		const mapPath = `${this.plugin.settings.templateFolder}/${makeFieldMapPath(mediaType)}`;
-		const map = await this.loadLegacyFieldMap(mediaType, mapPath);
-		if (!map || map.syncFields.length === 0) return null;
-		const enabled = map.syncFields.filter((sf) => sf.sync);
-		return enabled.map((sf) => ({
-			apiKey: sf.key,
-			property: sf.property,
-			type: sf.type,
-		}));
-	}
-
-	private async loadLegacyFieldMap(mediaType: MediaType, mapPath: string): Promise<SyncFieldMap | null> {
-		const map = await loadFieldMap(this.app, mapPath);
-		return map ?? getDefaultFieldMap(mediaType);
+		return null;
 	}
 
 	private scanFolder(folder: string): Map<string, TFile> {

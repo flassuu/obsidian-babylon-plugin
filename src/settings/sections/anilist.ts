@@ -3,18 +3,13 @@ import type BabylonPlugin from '../../main';
 import { tr } from '../../i18n';
 import { getAnilistAuthUrl, testAnilistToken } from '../../utils/fetcher';
 import { normalizePath } from './media';
-import { FieldSelector } from '../ui/FieldSelector';
-import { GenerateTemplateModal } from '../ui/GenerateTemplateModal';
 import { addFolderPickerToControl, addFilePicker } from '../ui/FolderPicker';
 import { createCollapsible, createObsidianToggle } from '../ui/CollapsibleSection';
-import { saveFieldMap, generateFieldMapFromTemplate, makeFieldMapPath } from '../../sync';
-import { FieldMapEditorModal } from '../../sync/ui/FieldMapEditorModal';
 import { PresetManagerModal } from '../../presets/ui/PresetManagerModal';
 
 const CLIENT_ID = '45744';
 
-// the guide text shown in the token hint bubble, same as the old
-// step-by-step instructions window used to show
+// the guide text shown in the token hint bubble
 function getTokenGuideText(): string {
 	return [
 		`1. ${tr('settings-anilist-step-click')}`,
@@ -28,9 +23,6 @@ function createTokenUI(containerEl: HTMLElement, plugin: BabylonPlugin): void {
 		.setName(tr('settings-anilist-token'))
 		.setDesc(tr('settings-anilist-token-desc'));
 
-	// the help icon is a small symbol right after the title, not a separate
-	// button: hovering highlights it and an overlay bubble with the full
-	// step-by-step guide appears right under it
 	const tip = tokenSetting.nameEl.createSpan({
 		cls: 'babylon-tip-icon',
 		attr: { 'data-tip': getTokenGuideText() },
@@ -48,7 +40,6 @@ function createTokenUI(containerEl: HTMLElement, plugin: BabylonPlugin): void {
 		});
 	});
 
-	// authorize action sits on the right of the token row
 	tokenSetting.addButton((btn) => {
 		btn.setButtonText(tr('settings-anilist-authorize'));
 		btn.onClick(() => {
@@ -85,32 +76,6 @@ function createConnectionUI(containerEl: HTMLElement, plugin: BabylonPlugin): vo
 		});
 }
 
-function createSyncSettings(containerEl: HTMLElement, plugin: BabylonPlugin): void {
-	// Sync all button
-	new Setting(containerEl)
-		.setName(tr('sync-all'))
-		.setDesc(tr('sync-all-desc'))
-		.addButton((btn) => {
-			btn.setButtonText(tr('sync-all'));
-			btn.setCta();
-			btn.onClick(() => {
-				void plugin.runSync();
-			});
-		});
-
-	new Setting(containerEl)
-		.setName(tr('settings-sync-on-startup'))
-		.setDesc(tr('settings-sync-on-startup-desc'))
-		.addToggle((toggle) => {
-			toggle.setValue(plugin.settings.sync.syncOnStartup);
-			toggle.onChange(async (value) => {
-				plugin.settings.sync.syncOnStartup = value;
-				await plugin.saveSettings();
-			});
-		});
-}
-
-// Clear per-note ignores - deprecated alongside the legacy template mode
 function createClearIgnoresUI(containerEl: HTMLElement, plugin: BabylonPlugin): void {
 	new Setting(containerEl)
 		.setName(tr('sync-clear-ignores'))
@@ -132,6 +97,32 @@ function createClearIgnoresUI(containerEl: HTMLElement, plugin: BabylonPlugin): 
 		});
 }
 
+function createSyncSettings(containerEl: HTMLElement, plugin: BabylonPlugin): void {
+	new Setting(containerEl)
+		.setName(tr('sync-all'))
+		.setDesc(tr('sync-all-desc'))
+		.addButton((btn) => {
+			btn.setButtonText(tr('sync-all'));
+			btn.setCta();
+			btn.onClick(() => {
+				void plugin.runSync();
+			});
+		});
+
+	new Setting(containerEl)
+		.setName(tr('settings-sync-on-startup'))
+		.setDesc(tr('settings-sync-on-startup-desc'))
+		.addToggle((toggle) => {
+			toggle.setValue(plugin.settings.sync.syncOnStartup);
+			toggle.onChange(async (value) => {
+				plugin.settings.sync.syncOnStartup = value;
+				await plugin.saveSettings();
+			});
+		});
+
+	createClearIgnoresUI(containerEl, plugin);
+}
+
 function createPresetSection(containerEl: HTMLElement, plugin: BabylonPlugin): void {
 	const mediaType = 'anime';
 
@@ -143,150 +134,6 @@ function createPresetSection(containerEl: HTMLElement, plugin: BabylonPlugin): v
 			btn.setCta();
 			btn.onClick(() => {
 				new PresetManagerModal(plugin, mediaType).open();
-			});
-		});
-}
-
-function createLegacyFieldMapUI(containerEl: HTMLElement, plugin: BabylonPlugin): void {
-	const mapPath = `${plugin.settings.templateFolder}/${makeFieldMapPath('anime')}`;
-
-	new Setting(containerEl)
-		.setName(tr('sync-field-map'))
-		.setDesc(tr('sync-field-map-missing'))
-		.addButton((btn) => {
-			btn.setButtonText(tr('sync-generate-map'));
-			btn.onClick(async () => {
-				const animeS = plugin.settings.media.anime;
-				if (!animeS?.templatePath) {
-					new Notice('No template configured. Generate a template first.');
-					return;
-				}
-				const map = await generateFieldMapFromTemplate(plugin.app, 'anime', animeS.templatePath);
-				if (map) {
-					await saveFieldMap(plugin.app, mapPath, map);
-					new Notice(tr('sync-field-map-generated').replace('{path}', mapPath));
-					plugin.settingsTab.display();
-				}
-			});
-		})
-		.addButton((btn) => {
-			btn.setButtonText(tr('field-map-editor-edit'));
-			btn.onClick(() => {
-				new FieldMapEditorModal(plugin, 'anime').open();
-			});
-		});
-}
-
-function createTemplateManager(containerEl: HTMLElement, plugin: BabylonPlugin): void {
-	const animeSettings = plugin.settings.media.anime;
-	if (!animeSettings) return;
-
-	const details = containerEl.createEl('details', { cls: 'babylon-tmpl-manager' });
-	details.open = true;
-
-	const summary = details.createEl('summary', { cls: 'babylon-tmpl-summary' });
-	summary.createSpan({ text: tr('settings-tmpl-manager') });
-
-	const body = details.createDiv({ cls: 'babylon-tmpl-body' });
-
-	// description + wiki link
-	const descP = body.createEl('p', { cls: 'babylon-tmpl-desc' });
-	descP.appendText(tr('settings-tmpl-desc'));
-	const wikiLink = descP.createEl('a', {
-		href: 'https://github.com/flassuu/obsidian-babylon-plugin/wiki',
-		text: tr('settings-tmpl-wiki'),
-	});
-	wikiLink.addClass('babylon-tmpl-wiki');
-
-	// FieldSelector
-	const fieldContainer = body.createDiv({ cls: 'babylon-field-selector' });
-	const personalOn = plugin.settings.anilistAuth.personalizationEnabled;
-	new FieldSelector(plugin, 'anime', fieldContainer, personalOn, () => {
-		// nothing extra
-	});
-
-	// Custom fields section
-	const customFieldsSetting = new Setting(body)
-		.setName(tr('settings-tmpl-custom-fields'))
-		.setDesc(tr('settings-tmpl-custom-desc'));
-
-	const customDescEl = customFieldsSetting.descEl;
-	customDescEl.appendText(' ');
-	const wikiA = customDescEl.createEl('a', {
-		href: 'https://github.com/flassuu/obsidian-babylon-plugin/wiki',
-		text: tr('settings-tmpl-wiki'),
-	});
-	wikiA.addClass('babylon-tmpl-wiki');
-
-	// tags container - we keep a reference for incremental updates
-	const tagContainer = body.createDiv({ cls: 'babylon-custom-tags' });
-	const s0 = animeSettings;
-	renderTags();
-
-	function renderTags(): void {
-		if (!s0) return;
-		tagContainer.empty();
-		const names = s0.customFieldNames ?? [];
-		if (names.length === 0) return;
-		for (const name of names) {
-			const tag = tagContainer.createSpan({ cls: 'babylon-custom-tag' });
-			tag.createSpan({ text: name });
-			const removeBtn = tag.createSpan({ cls: 'babylon-custom-tag-remove' });
-			removeBtn.textContent = '\u00D7';
-			removeBtn.addEventListener('click', () => {
-				void (async () => {
-					s0.customFieldNames = s0.customFieldNames.filter((f) => f !== name);
-					s0.selectedFields = s0.selectedFields.filter((f) => f !== name);
-					await plugin.saveSettings();
-					await plugin.updateAnilistProvider();
-					renderTags();
-				})();
-			});
-		}
-	}
-
-	customFieldsSetting.addText((text) => {
-		text.setPlaceholder(tr('field-custom-example'));
-		text.inputEl.addEventListener('keydown', (e) => {
-			if (e.key === 'Enter') {
-				addCustomField(text.getValue().trim());
-				text.setValue('');
-			}
-		});
-	});
-
-	customFieldsSetting.addButton((btn) => {
-		btn.setIcon('plus');
-		btn.setTooltip('Add field');
-		btn.onClick(() => {
-			const inputEl = customFieldsSetting.settingEl.querySelector('input[type="text"]');
-			if (inputEl instanceof HTMLInputElement) {
-				addCustomField(inputEl.value.trim());
-				inputEl.value = '';
-			}
-		});
-	});
-
-	function addCustomField(val: string): void {
-		const s = animeSettings;
-		if (!s) return;
-		if (!val || s.customFieldNames.includes(val)) return;
-		s.customFieldNames.push(val);
-		void plugin.saveSettings();
-		void plugin.updateAnilistProvider();
-		renderTags();
-	}
-
-	// Generate template button
-	new Setting(body)
-		.setName(tr('settings-generate-template'))
-		.setDesc(tr('settings-generate-template-desc'))
-		.addButton((btn) => {
-			btn.setButtonText(tr('gen-template-generate'));
-			btn.setCta();
-			btn.onClick(() => {
-				const modal = new GenerateTemplateModal(plugin, 'anime');
-				modal.open();
 			});
 		});
 }
@@ -381,7 +228,7 @@ export function createAnimeSection(containerEl: HTMLElement, plugin: BabylonPlug
 	createPresetSection(presets.body, plugin);
 
 	// Output folder - the folder picker lives in the group header, the body
-	// carries the template file override
+	// carries the optional media-type template override
 	const output = createCollapsible(containerEl, {
 		title: tr('settings-folder'),
 		key: 'anime-output',
@@ -396,7 +243,6 @@ export function createAnimeSection(containerEl: HTMLElement, plugin: BabylonPlug
 		},
 	});
 
-	// Template file (auto-updated by Generate, manual override via file picker)
 	if (animeSettings) {
 		const templateSetting = new Setting(output.body)
 			.setName(tr('settings-template'))
@@ -407,16 +253,4 @@ export function createAnimeSection(containerEl: HTMLElement, plugin: BabylonPlug
 			void plugin.saveSettings();
 		});
 	}
-
-	// Legacy: template manager + field map + deprecated sync cleanup
-	const legacy = createCollapsible(containerEl, {
-		title: tr('preset-legacy'),
-		desc: tr('preset-legacy-desc'),
-		defaultOpen: false,
-		key: 'anime-legacy',
-		level: 3,
-	});
-	createLegacyFieldMapUI(legacy.body, plugin);
-	createTemplateManager(legacy.body, plugin);
-	createClearIgnoresUI(legacy.body, plugin);
 }

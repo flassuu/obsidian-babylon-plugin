@@ -1,29 +1,21 @@
 import type { App } from 'obsidian';
 
-export type MediaType = 'anime' | 'movie' | 'series' | 'game' | 'book' | 'custom';
+export type MediaType = 'anime' | 'movie' | 'series' | 'game' | 'book';
 
 export type ProviderId = 'anilist' | 'omdb' | 'steam' | 'rawg' | 'howlongtobeat' | 'openlibrary' | 'googlebooks';
 
 export type SupportedLocale = 'en' | 'ru';
-
-export type TemplateMode = 'simple' | 'advanced';
 
 export interface MediaTypeSettings {
 	enabled: boolean;
 	folder: string;
 	provider: ProviderId | null;
 	templatePath: string;
-	selectedFields: string[];
-	customFieldNames: string[];
-	templateMode: TemplateMode;
 }
 
 export interface AnilistAuthSettings {
 	personalizationEnabled: boolean;
 	accessToken: string;
-	customFields: string;
-	customFieldsPublic: string;
-	customFieldsPrivate: string;
 }
 
 export interface SyncSettings {
