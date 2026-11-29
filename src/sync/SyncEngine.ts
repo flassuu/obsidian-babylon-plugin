@@ -1,5 +1,6 @@
 import { App, Notice, TFile } from 'obsidian';
 import type { MediaType } from '../types';
+import type { RemoteDataMap, RemoteEntryValues } from '../types';
 import { tr } from '../i18n';
 import type { SyncFieldMap, SyncFieldChange, NoteSyncChange, SyncResult } from './types';
 import { loadFieldMap, getDefaultFieldMap, makeFieldMapPath } from './SyncFieldMap';
@@ -27,8 +28,7 @@ export function readFrontmatter(app: App, file: TFile): Record<string, unknown> 
 	return meta?.frontmatter ?? {};
 }
 
-export type RemoteEntryValues = Record<string, string | number | null>;
-export type RemoteDataMap = Map<string, RemoteEntryValues>;
+export type { RemoteEntryValues, RemoteDataMap } from '../types';
 
 // a field compared during sync: where the value lives remotely, where it is
 // stored in frontmatter, and how to format it before comparison.

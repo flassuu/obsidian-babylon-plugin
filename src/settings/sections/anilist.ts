@@ -7,8 +7,7 @@ import { FieldSelector } from '../ui/FieldSelector';
 import { GenerateTemplateModal } from '../ui/GenerateTemplateModal';
 import { addFolderPickerToControl, addFilePicker } from '../ui/FolderPicker';
 import { createCollapsible, createObsidianToggle } from '../ui/CollapsibleSection';
-import { SyncEngine, saveFieldMap, generateFieldMapFromTemplate, makeFieldMapPath, fetchAllListData } from '../../sync';
-import { SyncReviewModal } from '../../sync/ui/SyncReviewModal';
+import { saveFieldMap, generateFieldMapFromTemplate, makeFieldMapPath } from '../../sync';
 import { FieldMapEditorModal } from '../../sync/ui/FieldMapEditorModal';
 import { PresetManagerModal } from '../../presets/ui/PresetManagerModal';
 
@@ -94,26 +93,8 @@ function createSyncSettings(containerEl: HTMLElement, plugin: BabylonPlugin): vo
 		.addButton((btn) => {
 			btn.setButtonText(tr('sync-all'));
 			btn.setCta();
-			btn.onClick(async () => {
-				const token = plugin.settings.anilistAuth.accessToken.trim();
-				if (!token) {
-					new Notice(tr('notice-anilist-token-required'));
-					return;
-				}
-				new Notice(tr('sync-in-progress'));
-				try {
-					const engine = new SyncEngine(plugin);
-					const remoteData = await fetchAllListData(plugin.app, token, 'ANIME');
-					const result = await engine.syncAll('anime', remoteData);
-					if (result.changes.length === 0) {
-						new Notice(tr('sync-nothing'));
-						return;
-					}
-					new SyncReviewModal(plugin, result.changes).open();
-				} catch (err) {
-					console.error('Babylon: Sync failed', err);
-					new Notice(tr('sync-error'));
-				}
+			btn.onClick(() => {
+				void plugin.runSync();
 			});
 		});
 

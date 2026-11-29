@@ -2,6 +2,7 @@ import type { ContentProvider, MediaDetails, MediaType, ProviderId, SearchResult
 import { fetchJson } from '../utils/fetcher';
 import { stripHtml } from '../utils/sanitize';
 import { getFields } from '../fields/FieldRegistry';
+import { anilistListSync } from './anilistListSync';
 
 const ANILIST_API = 'https://graphql.anilist.co';
 
@@ -56,6 +57,7 @@ export class AnilistProvider implements ContentProvider {
 	id: ProviderId = 'anilist';
 	mediaTypes: MediaType[] = ['anime'];
 	requiresKey = false;
+	listSync = anilistListSync;
 
 	private requestedFields: string[] = [];
 	private hasToken = false;

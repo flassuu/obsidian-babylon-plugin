@@ -1,3 +1,5 @@
+import type { App } from 'obsidian';
+
 export type MediaType = 'anime' | 'movie' | 'series' | 'game' | 'book' | 'custom';
 
 export type ProviderId = 'anilist' | 'omdb' | 'steam' | 'rawg' | 'howlongtobeat' | 'openlibrary' | 'googlebooks';
@@ -55,6 +57,18 @@ export interface SearchResult {
 	raw: unknown;
 }
 
+// flattened remote list values keyed by canonical API key
+export type RemoteEntryValues = Record<string, string | number | null>;
+export type RemoteDataMap = Map<string, RemoteEntryValues>;
+
+// optional provider capability: pull the user's own list of tracked items and
+// flatten it into values the sync engine can compare field by field
+export interface ListSyncAdapter {
+	isConfigured(settings: BabylonSettings): boolean;
+	fetchAll(app: App, settings: BabylonSettings): Promise<RemoteDataMap>;
+	fetchSingle(app: App, settings: BabylonSettings, sourceId: string): Promise<RemoteDataMap>;
+}
+
 export interface MediaDetails {
 	title: string;
 	originalTitle: string | null;
@@ -78,4 +92,6 @@ export interface ContentProvider {
 	requiresKey: boolean;
 	search(query: string): Promise<SearchResult[]>;
 	fetchDetails(sourceId: string, raw?: unknown): Promise<MediaDetails | null>;
+	// providers that can sync the user's own list expose this adapter
+	listSync?: ListSyncAdapter;
 }

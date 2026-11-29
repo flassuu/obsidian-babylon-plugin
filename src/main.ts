@@ -7,10 +7,11 @@ import { AddContentModal } from './ui/modals/AddContentModal';
 import { AddFromListModal } from './ui/modals/AddFromListModal';
 import { setLocale, tr } from './i18n';
 import { DEFAULT_SETTINGS, migrateSettings } from './settings/defaults';
-import type { BabylonSettings, MediaType } from './types';
+import type { BabylonSettings, ContentProvider, MediaType } from './types';
 import { initFields } from './fields';
 import { getFields } from './fields/FieldRegistry';
-import { SyncEngine, extractSourceId, fetchAllListData, fetchSingleListData } from './sync';
+import { SyncEngine, extractSourceId } from './sync';
+import type { NoteSyncChange } from './sync';
 import { SyncReviewModal } from './sync/ui/SyncReviewModal';
 import { loadPresets, resolveActivePreset, makePresetPath, isAdvancedScoreKey } from './presets';
 
@@ -283,26 +284,62 @@ export default class BabylonPlugin extends Plugin {
 		modal.open();
 	}
 
-	private async runSync(): Promise<void> {
+	private providerForType(type: MediaType): ContentProvider | null {
+		const id = this.settings.media[type]?.provider;
+		return id ? this.registry.get(id) : null;
+	}
+
+	// media types that are enabled and have a provider able to sync the user's list
+	private listSyncTypes(): MediaType[] {
+		return (Object.entries(this.settings.media) as [MediaType, { enabled: boolean }][])
+			.filter(([type, s]) => s.enabled && !!this.providerForType(type)?.listSync)
+			.map(([type]) => type);
+	}
+
+	// find the media type a note belongs to by matching its folder
+	private resolveMediaTypeForPath(path: string): MediaType | null {
+		let best: { type: MediaType; length: number } | null = null;
+		for (const [type, s] of Object.entries(this.settings.media) as [MediaType, { folder?: string }][]) {
+			const folder = s.folder?.replace(/\/+$/, '');
+			if (!folder || !path.startsWith(`${folder}/`)) continue;
+			if (!best || folder.length > best.length) best = { type, length: folder.length };
+		}
+		return best?.type ?? null;
+	}
+
+	async runSync(): Promise<void> {
 		if (!this.settings.sync.enabled) {
 			new Notice('Sync is disabled. Enable it in settings first.');
 			return;
 		}
-		if (!this.settings.anilistAuth.accessToken) {
-			new Notice(tr('notice-anilist-token-missing'));
+
+		const types = this.listSyncTypes();
+		if (types.length === 0) {
+			new Notice(tr('notice-sync-no-providers'));
 			return;
 		}
 
 		new Notice(tr('sync-in-progress'));
 		try {
 			const engine = new SyncEngine(this);
-			const remoteData = await fetchAllListData(this.app, this.settings.anilistAuth.accessToken, 'ANIME');
-			const result = await engine.syncAll('anime', remoteData);
-			if (result.changes.length === 0) {
+			const changes: NoteSyncChange[] = [];
+			for (const type of types) {
+				const provider = this.providerForType(type);
+				const adapter = provider?.listSync;
+				if (!adapter) continue;
+				if (!adapter.isConfigured(this.settings)) {
+					new Notice(tr('notice-sync-not-configured', { type: tr(type) }));
+					continue;
+				}
+				const remoteData = await adapter.fetchAll(this.app, this.settings);
+				const result = await engine.syncAll(type, remoteData);
+				changes.push(...result.changes);
+			}
+			if (changes.length === 0) {
 				new Notice(tr('sync-nothing'));
 				return;
 			}
-			new SyncReviewModal(this, result.changes).open();
+			new SyncReviewModal(this, changes).open();
 		} catch (err) {
 			console.error('Babylon: Sync failed', err);
 			new Notice(tr('sync-error'));
@@ -320,13 +357,25 @@ export default class BabylonPlugin extends Plugin {
 			return;
 		}
 
-		const engine = new SyncEngine(this);
-		const remoteData = await fetchSingleListData(this.app, this.settings.anilistAuth.accessToken, sourceId);
+		const type = this.resolveMediaTypeForPath(file.path);
+		if (!type) {
+			new Notice(tr('notice-sync-unknown-type'));
+			return;
+		}
+
+		const adapter = this.providerForType(type)?.listSync;
+		if (!adapter?.isConfigured(this.settings)) {
+			new Notice(tr('notice-sync-not-configured', { type: tr(type) }));
+			return;
+		}
+
+		const remoteData = await adapter.fetchSingle(this.app, this.settings, sourceId);
 		if (remoteData.size === 0) {
 			new Notice(tr('notice-anilist-entry-not-found'));
 			return;
 		}
-		const result = await engine.syncAll('anime', remoteData);
+		const engine = new SyncEngine(this);
+		const result = await engine.syncAll(type, remoteData);
 		if (result.changes.length === 0) {
 			new Notice(tr('sync-nothing'));
 			return;
