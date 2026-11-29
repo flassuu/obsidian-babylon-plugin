@@ -1,21 +1,11 @@
-import { DropdownComponent, Setting, type App } from 'obsidian';
+import { DropdownComponent, Setting } from 'obsidian';
 import type BabylonPlugin from '../../main';
 import { tr } from '../../i18n';
 import type { MediaType, ProviderId } from '../../types';
 import { createAnimeSection } from './anilist';
-import { addFilePicker, addFolderPicker } from '../ui/FolderPicker';
+import { addFolderPicker } from '../ui/FolderPicker';
 import { createCollapsible, createObsidianToggle } from '../ui/CollapsibleSection';
 import { PresetManagerModal } from '../../presets/ui/PresetManagerModal';
-
-export function normalizePath(app: App, input: string): string {
-	let path = input.trim();
-	if (!path) return '';
-	const vaultPath = (app.vault.adapter as { basePath?: string }).basePath;
-	if (vaultPath && path.startsWith(vaultPath)) {
-		path = path.slice(vaultPath.length).replace(/^[/\\]+/, '');
-	}
-	return path;
-}
 
 export function ensureMediaSettings(plugin: BabylonPlugin, key: MediaType): void {
 	const existing = plugin.settings.media[key];
@@ -93,20 +83,17 @@ function createProviderGroup(
 	});
 }
 
-function createBasicSettings(
-	section: HTMLElement,
+// output folder lives in its own group, always last in a media card; the body
+// template is per-preset
+function createOutputGroup(
+	container: HTMLElement,
 	plugin: BabylonPlugin,
 	key: MediaType,
 ): void {
 	const settings = plugin.settings.media[key];
 	if (!settings) return;
-	const app = plugin.app;
 
-	createProviderGroup(section, plugin, key);
-
-	// output folder + body template live together in their own group so the
-	// provider row stays the first thing you see
-	const output = createCollapsible(section, {
+	const output = createCollapsible(container, {
 		title: tr('settings-output'),
 		desc: tr('settings-output-desc'),
 		icon: 'folder',
@@ -123,33 +110,40 @@ function createBasicSettings(
 		settings.folder = value;
 		void plugin.saveSettings();
 	});
+}
 
-	const templateSetting = new Setting(output.body)
-		.setName(tr('settings-template'))
-		.setDesc(tr('settings-template-desc'));
-	addFilePicker(templateSetting, app, settings.templatePath, (value) => {
-		settings.templatePath = normalizePath(app, value);
-		void plugin.saveSettings();
-	});
+function createBasicSettings(
+	section: HTMLElement,
+	plugin: BabylonPlugin,
+	key: MediaType,
+): void {
+	const settings = plugin.settings.media[key];
+	if (!settings) return;
 
-	// presets for every media type that has a provider (and therefore fields)
-	if (plugin.registry.forTypeAll(key).length === 0) return;
-	const presets = createCollapsible(section, {
-		title: tr('preset-section'),
-		desc: tr('preset-section-desc'),
-		icon: 'layout-list',
-		key: `media-presets-${key}`,
-		level: 3,
-		defaultOpen: false,
-	});
-	new Setting(presets.body)
-		.setName(tr('preset-manager-title'))
-		.setDesc(tr('preset-manager-desc'))
-		.addButton((btn) => {
-			btn.setButtonText(tr('preset-manager-title'));
-			btn.setCta();
-			btn.onClick(() => new PresetManagerModal(plugin, key).open());
+	createProviderGroup(section, plugin, key);
+
+	// one order everywhere: provider -> presets -> output
+	const hasProvider = plugin.registry.forTypeAll(key).length > 0;
+	if (hasProvider) {
+		const presets = createCollapsible(section, {
+			title: tr('preset-section'),
+			desc: tr('preset-section-desc'),
+			icon: 'layout-list',
+			key: `media-presets-${key}`,
+			level: 3,
+			defaultOpen: false,
 		});
+		new Setting(presets.body)
+			.setName(tr('preset-manager-title'))
+			.setDesc(tr('preset-manager-desc'))
+			.addButton((btn) => {
+				btn.setButtonText(tr('preset-manager-title'));
+				btn.setCta();
+				btn.onClick(() => new PresetManagerModal(plugin, key).open());
+			});
+	}
+
+	createOutputGroup(section, plugin, key);
 }
 
 // the anime tab keeps its dedicated provider / personalization / sync blocks
@@ -164,7 +158,7 @@ export function renderAnimeTab(container: HTMLElement, plugin: BabylonPlugin): v
 		plugin,
 		'anime',
 		tr('settings-media-anime'),
-		tr('settings-anime-general-desc'),
+		tr('settings-media-enabled-desc', { type: tr('settings-media-anime') }),
 		'tv',
 	);
 	createProviderGroup(anime.body, plugin, 'anime');
@@ -190,6 +184,41 @@ export function renderMovieSeriesTab(container: HTMLElement, plugin: BabylonPlug
 		);
 		createBasicSettings(group.body, plugin, key);
 	}
+}
+
+// games: RAWG provider, output and presets, plus the HowLongToBeat switch
+export function renderGamesTab(container: HTMLElement, plugin: BabylonPlugin): void {
+	container.createEl('p', {
+		cls: 'setting-item-description babylon-media-tab-desc',
+		text: tr('settings-games-desc'),
+	});
+
+	ensureMediaSettings(plugin, 'game');
+	const section = createMediaGroup(
+		container,
+		plugin,
+		'game',
+		tr('game'),
+		tr('settings-media-enabled-desc', { type: tr('game') }),
+		'gamepad-2',
+	);
+	createBasicSettings(section.body, plugin, 'game');
+
+	createCollapsible(container, {
+		title: tr('settings-games-hltb'),
+		desc: tr('settings-games-hltb-desc'),
+		icon: 'clock',
+		key: 'games-hltb',
+		level: 2,
+		toggleable: false,
+		headerControl: (controls) => {
+			createObsidianToggle(controls, plugin.settings.games.hltbEnabled, (value) => {
+				plugin.settings.games.hltbEnabled = value;
+				plugin.rawgProvider.setHltbEnabled(value);
+				void plugin.saveSettings();
+			}, tr('settings-games-hltb'));
+		},
+	});
 }
 
 // placeholder body for media types that are announced but not implemented yet

@@ -1,9 +1,10 @@
 import { App, FuzzySuggestModal, Modal, Notice, Setting, setIcon, TFile } from 'obsidian';
 import type BabylonPlugin from '../../main';
 import type { MediaType } from '../../types';
-import { getFields, getFieldsByCategory, getCategories } from '../../fields/FieldRegistry';
+import { getFields, getFieldsByCategory, getCategories, getFieldByKey } from '../../fields/FieldRegistry';
+import { defaultProperty } from '../../fields/types';
 import type { FieldCase, FieldFormat, MediaPreset, PresetCollection, PresetField, PresetFieldType } from '../types';
-import { makeFieldId, PRESET_COLLECTION_VERSION } from '../types';
+import { makeFieldId, isAdvancedScoresObject, PRESET_COLLECTION_VERSION } from '../types';
 import {
 	loadPresets,
 	savePresets,
@@ -94,6 +95,8 @@ class FieldQuickPickModal extends Modal {
 	}
 
 	private toggleField(key: string): void {
+		const def = getFields(this.mediaType).find((f) => f.key === key);
+		if (def?.always) return;
 		if (this.selected.has(key)) {
 			this.selected.delete(key);
 		} else {
@@ -109,10 +112,12 @@ class FieldQuickPickModal extends Modal {
 		const fields = getFieldsByCategory(this.mediaType).get(categoryId) ?? [];
 		for (const f of fields) {
 			if (f.advanced) continue;
-			const disabled = f.personal && !this.personalOn;
-			if (disabled) continue;
+			const disabled = f.always || (f.personal && !this.personalOn);
+			if (f.always) this.selected.add(f.key);
 			if (select) {
 				this.selected.add(f.key);
+			} else if (disabled) {
+				continue;
 			} else {
 				this.selected.delete(f.key);
 			}
@@ -163,11 +168,11 @@ class FieldQuickPickModal extends Modal {
 			const grid = details.createDiv({ cls: 'babylon-field-grid' });
 			for (const field of fields) {
 				if (field.advanced) continue;
-				const disabled = field.personal && !this.personalOn;
+				const disabled = field.always || (field.personal && !this.personalOn);
 				const label = grid.createEl('label', { cls: 'babylon-field-item' });
 				if (disabled) label.addClass('babylon-field-disabled');
 				const cb = label.createEl('input', { attr: { type: 'checkbox' } });
-				cb.checked = this.selected.has(field.key);
+				cb.checked = field.always ? true : this.selected.has(field.key);
 				cb.disabled = disabled;
 				cb.addEventListener('change', () => this.toggleField(field.key));
 				label.createSpan({ text: tr(field.labelKey) });
@@ -529,6 +534,11 @@ export class PresetManagerModal extends Modal {
 				attr: { 'aria-label': tr('preset-column-sync-tip') },
 			});
 			th.createSpan({
+				cls: 'babylon-preset-th-form',
+				text: tr('preset-column-form'),
+				attr: { 'aria-label': tr('preset-column-form-tip') },
+			});
+			th.createSpan({
 				cls: 'babylon-preset-th-actions',
 				text: tr('preset-column-actions'),
 				attr: { 'aria-label': tr('preset-column-actions-tip') },
@@ -601,6 +611,10 @@ export class PresetManagerModal extends Modal {
 		const selectedSet = new Set(selected);
 		const canonical = getFields(this.mediaType);
 		const defs = new Map(canonical.map((f) => [f.key, f]));
+		// core identity fields (cover, banner, title, …) are never dropped
+		for (const def of canonical) {
+			if (def.always) selectedSet.add(def.key);
+		}
 
 		const kept = state.preset.fields.filter((f) => selectedSet.has(f.apiKey));
 		const existingKeys = new Set(kept.map((f) => f.apiKey));
@@ -628,10 +642,11 @@ export class PresetManagerModal extends Modal {
 			result.splice(pos, 0, {
 				id: makeFieldId(),
 				apiKey: key,
-				property: def ? def.key : key,
+				property: def ? defaultProperty(def) : key,
 				type: def ? def.type : 'string',
 				order: 0,
 				sync: def ? def.personal && this.personalOn : false,
+				inForm: def ? !!def.personal : false,
 			});
 		}
 
@@ -936,6 +951,7 @@ export class PresetManagerModal extends Modal {
 			items.push('advancedScores');
 			new FieldSuggestModal(this.app, items, (key) => {
 				field.apiKey = key;
+				if (isAdvancedScoresObject(key)) field.type = 'object';
 				const box = this.contentEl.querySelector('.babylon-preset-fields-list');
 				if (box) this.renderFields(box as HTMLElement, state);
 			}).open();
@@ -983,6 +999,16 @@ export class PresetManagerModal extends Modal {
 				const box = this.contentEl.querySelector('.babylon-preset-fields-list');
 				if (box) this.renderFields(box as HTMLElement, state);
 			});
+		});
+
+		// "add to form" checkbox: personal fields start editable, the rest opt in
+		const formBox = row.createDiv({ cls: 'babylon-preset-form' });
+		const form = formBox.createEl('input', { attr: { type: 'checkbox' } });
+		form.checked = field.inForm ?? !!getFieldByKey(this.mediaType, field.apiKey)?.personal;
+		form.setAttribute('aria-label', tr('preset-column-form'));
+		formBox.setAttribute('aria-label', tr('preset-column-form-tip'));
+		form.addEventListener('change', () => {
+			field.inForm = form.checked;
 		});
 
 		const actions = row.createDiv({ cls: 'babylon-preset-column-actions' });
@@ -1167,20 +1193,30 @@ export class PresetManagerModal extends Modal {
 			return;
 		}
 
-		const fileName = `template-${state.preset.name.replace(/[\\/:*?"<>|]/g, '-')}.md`;
+		const presetSlug = state.preset.name
+			.trim()
+			.toLowerCase()
+			.replace(/[\\/:*?"<>|]+/g, '-')
+			.replace(/\s+/g, '-')
+			.replace(/-+/g, '-')
+			.replace(/^-|-$/g, '');
+		const fileName = `template-${this.mediaType}-${presetSlug || 'preset'}.md`;
 		const filePath = `${folder}/${fileName}`;
+
+		const props = [...state.preset.fields]
+			.sort((a, b) => a.order - b.order)
+			.map((f) => f.property);
 
 		const lines: string[] = [
 			this.plugin.settings.language === 'en'
 				? '# auto-generated by Babylon - note body'
 				: '# авто-сгенерировано Babylon - тело заметки',
 			'',
-			'# {{title}}',
-			'',
 		];
-		const props = [...state.preset.fields]
-			.sort((a, b) => a.order - b.order)
-			.map((f) => f.property);
+		if (props.includes('bannerImage') || props.includes('banner')) {
+			lines.push('```babylon-banner', '```', '');
+		}
+		lines.push('# {{title}}', '');
 		if (props.includes('description')) {
 			lines.push('> {{description}}', '');
 		}

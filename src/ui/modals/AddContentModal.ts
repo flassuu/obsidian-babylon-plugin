@@ -7,7 +7,6 @@ export class AddContentModal extends SuggestModal<SearchResult> {
 	private provider: ContentProvider;
 	private mediaType: MediaType;
 	onSubmit: ((result: SearchResult) => void) | null = null;
-	private lastQuery = '';
 	private debounceTimer: number | null = null;
 
 	constructor(
@@ -28,15 +27,15 @@ export class AddContentModal extends SuggestModal<SearchResult> {
 
 	// fetch suggestions with 300ms debounce to avoid rate-limiting the api
 	async getSuggestions(query: string): Promise<SearchResult[]> {
-		if (query.length < 2) return [];
-		this.lastQuery = query;
+		const q = query.trim();
+		if (q.length < 2) return [];
 
 		return new Promise((resolve) => {
 			if (this.debounceTimer) window.clearTimeout(this.debounceTimer);
 			this.debounceTimer = window.setTimeout(() => {
 				void (async () => {
 					try {
-						resolve(await this.provider.search(query, this.mediaType));
+						resolve(await this.provider.search(q, this.mediaType));
 					} catch (err) {
 						console.error('Babylon: Search failed', err);
 						new Notice(tr('search-error'));

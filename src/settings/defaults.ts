@@ -34,7 +34,13 @@ export const DEFAULT_SETTINGS: BabylonSettings = {
 		enabled: false,
 		syncOnStartup: false,
 	},
+	games: {
+		hltbEnabled: true,
+	},
+	openFormOnCreate: true,
 	noteIgnoreOverrides: {},
+	// one-time explanation of how custom fields travel through AniList notes
+	customFieldsNoticeShown: false,
 	media: {
 		anime: {
 			enabled: true,
@@ -57,7 +63,7 @@ export const DEFAULT_SETTINGS: BabylonSettings = {
 		game: {
 			enabled: false,
 			folder: 'Content/Games',
-			provider: null,
+			provider: 'rawg',
 			templatePath: '',
 		},
 		book: {
@@ -104,6 +110,26 @@ export function migrateSettings(settings: BabylonSettings, data: unknown): void 
 	if (oldSync) {
 		settings.sync.enabled = !!oldSync.enabled;
 		settings.sync.syncOnStartup = !!oldSync.syncOnStartup;
+	}
+
+	// game enrichment block did not exist before RAWG integration
+	if (!settings.games) {
+		settings.games = { hltbEnabled: true };
+	} else if (typeof settings.games.hltbEnabled !== 'boolean') {
+		settings.games.hltbEnabled = true;
+	}
+
+	// games used to be a provider-less placeholder; point it at RAWG so the
+	// tab is ready as soon as the key is entered
+	if (!settings.media.game) {
+		settings.media.game = {
+			enabled: false,
+			folder: 'Content/Games',
+			provider: 'rawg',
+			templatePath: '',
+		};
+	} else if (!settings.media.game.provider) {
+		settings.media.game.provider = 'rawg';
 	}
 
 	// drop fields that no longer exist in the settings model so they are not

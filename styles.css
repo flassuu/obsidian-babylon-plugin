@@ -1165,7 +1165,7 @@
 .babylon-preset-th,
 .babylon-preset-row {
 	display: grid;
-	grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) 120px 56px auto;
+	grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) 110px 50px 50px auto;
 	align-items: center;
 	gap: var(--size-2-3);
 }
@@ -1217,6 +1217,11 @@
 	text-align: center;
 	white-space: nowrap;
 	padding-left: 15px;
+}
+
+.babylon-preset-th .babylon-preset-th-form {
+	text-align: center;
+	white-space: nowrap;
 }
 
 .babylon-preset-th .babylon-preset-th-actions {
@@ -1288,9 +1293,18 @@
 	cursor: pointer;
 }
 
+.babylon-preset-form {
+	grid-column: 6;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+}
+
 /* themes hide bare checkboxes behind .checkbox-container; this is the visible
    control, so it must win over that rule */
-.babylon-preset-sync input[type="checkbox"] {
+.babylon-preset-sync input[type="checkbox"],
+.babylon-preset-form input[type="checkbox"] {
 	display: block !important;
 	width: 16px;
 	height: 16px;
@@ -1299,7 +1313,7 @@
 }
 
 .babylon-preset-column-actions {
-	grid-column: 6;
+	grid-column: 7;
 	display: flex;
 	align-items: center;
 	justify-content: flex-end;
@@ -1557,7 +1571,8 @@
 		grid-template-areas:
 			'move property actions'
 			'. apikey apikey'
-			'. type sync';
+			'. type sync'
+			'. form form';
 		row-gap: var(--size-2-2);
 	}
 
@@ -1575,6 +1590,11 @@
 	}
 	.babylon-preset-sync {
 		grid-area: sync;
+		justify-content: flex-start;
+		padding-left: var(--size-2-1);
+	}
+	.babylon-preset-form {
+		grid-area: form;
 		justify-content: flex-start;
 		padding-left: var(--size-2-1);
 	}
@@ -1801,7 +1821,7 @@
 
 /* ── Form editor ─────────────────────────────────────────────── */
 .babylon-form-modal {
-	width: min(880px, 94vw);
+	width: min(920px, 96vw);
 }
 
 .babylon-form-header {
@@ -1813,8 +1833,14 @@
 }
 
 .babylon-form-banner {
-	height: 150px;
+	position: relative;
+	height: 164px;
 	background: linear-gradient(135deg, var(--babylon-bg-elevated), var(--babylon-bg-surface));
+}
+
+.babylon-form-banner-image {
+	position: absolute;
+	inset: 0;
 }
 
 .babylon-form-banner img {
@@ -1824,24 +1850,35 @@
 	display: block;
 }
 
+.babylon-form-banner-fade {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background: linear-gradient(
+		to bottom,
+		transparent 30%,
+		var(--babylon-bg-surface)
+	);
+}
+
 .babylon-form-bar {
 	display: flex;
-	align-items: center;
+	align-items: flex-end;
 	gap: var(--size-4-3);
 	padding: 0 var(--size-4-4) var(--size-4-3);
-	margin-top: calc(-1 * var(--size-4-6));
+	margin-top: -46px;
 	position: relative;
 }
 
 .babylon-form-cover {
-	width: 84px;
+	width: 92px;
 	aspect-ratio: 2 / 3;
 	flex-shrink: 0;
 	border-radius: var(--babylon-radius-sm);
 	overflow: hidden;
 	background: var(--babylon-bg-elevated);
 	border: 2px solid var(--babylon-bg-base);
-	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
 }
 
 .babylon-form-cover img {
@@ -1863,15 +1900,16 @@
 .babylon-form-heading {
 	display: flex;
 	flex-direction: column;
-	gap: 2px;
+	gap: 3px;
 	min-width: 0;
-	padding-top: var(--size-4-2);
+	padding-bottom: var(--size-4-1);
 }
 
 .babylon-form-title {
 	margin: 0;
-	font-size: var(--font-ui-large);
+	font-size: 1.15em;
 	font-weight: 600;
+	line-height: 1.3;
 	color: var(--babylon-text-primary);
 	overflow-wrap: anywhere;
 }
@@ -1881,72 +1919,112 @@
 	font-size: var(--font-ui-small);
 }
 
-.babylon-form-header-actions {
-	margin-left: auto;
-	display: flex;
-	gap: var(--size-2-2);
-	align-self: flex-start;
-	padding-top: var(--size-4-2);
-}
-
 .babylon-form-body {
 	display: flex;
 	flex-direction: column;
-	gap: var(--size-4-4);
+	gap: var(--size-4-3);
+}
+
+.babylon-form-group {
+	background: var(--babylon-bg-surface);
+	border: 1px solid var(--babylon-border);
+	border-radius: var(--babylon-radius-md);
+	padding: var(--size-4-3) var(--size-4-4) var(--size-4-4);
 }
 
 .babylon-form-group-title {
-	margin: 0 0 var(--size-2-3);
-	font-size: var(--font-ui-small);
+	display: flex;
+	align-items: center;
+	gap: var(--size-2-2);
+	margin: 0 0 var(--size-4-3);
+	font-size: var(--font-ui-smaller);
 	font-weight: 600;
 	text-transform: uppercase;
-	letter-spacing: 0.04em;
+	letter-spacing: 0.05em;
 	color: var(--babylon-text-secondary);
+}
+
+.babylon-form-group-title::before {
+	content: '';
+	width: 3px;
+	height: 1em;
+	border-radius: var(--babylon-radius-sm);
+	background: var(--babylon-accent);
+	flex-shrink: 0;
 }
 
 .babylon-form-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-	gap: var(--size-4-3);
+	grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+	gap: var(--size-4-3) var(--size-4-4);
+	align-items: start;
 }
 
 .babylon-form-field {
 	min-width: 0;
 }
 
-.babylon-form-label {
-	display: block;
-	margin-bottom: var(--size-2-2);
-	color: var(--babylon-text-secondary);
-	font-size: var(--font-ui-small);
+.babylon-form-field.is-wide {
+	grid-column: 1 / -1;
 }
 
-.babylon-form-control input[type='text'],
-.babylon-form-control input[type='number'],
-.babylon-form-control input[type='date'],
-.babylon-form-control select,
-.babylon-form-control textarea {
+.babylon-form-control {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-2-2);
+	min-width: 0;
+	height: 100%;
+}
+
+.babylon-form-label {
+	color: var(--babylon-text-secondary);
+	font-size: var(--font-ui-smaller);
+	font-weight: 500;
+	line-height: 1.3;
+}
+
+.babylon-form-input {
+	box-sizing: border-box;
 	width: 100%;
 	min-width: 0;
+	min-height: 32px;
+	padding: 6px 10px;
 	background: var(--babylon-bg-input);
 	border: 1px solid var(--babylon-border);
 	border-radius: var(--babylon-radius-control);
 	color: var(--babylon-text-primary);
-	padding: 6px 8px;
 	font-size: var(--font-ui-small);
+	line-height: 1.4;
+	transition: border-color var(--babylon-transition), box-shadow var(--babylon-transition);
 }
 
-.babylon-form-control input:focus-visible,
-.babylon-form-control select:focus-visible,
-.babylon-form-control textarea:focus-visible {
+.babylon-form-input:hover {
+	border-color: var(--babylon-border-hover);
+}
+
+.babylon-form-input:focus-visible {
+	border-color: var(--babylon-border-focus);
 	box-shadow: 0 0 0 2px var(--babylon-border-focus);
 	outline: none;
 }
 
-.babylon-form-control textarea {
+.babylon-form-input::placeholder {
+	color: var(--babylon-text-faint);
+}
+
+.babylon-form-textarea {
+	min-height: 88px;
 	resize: vertical;
-	min-height: 80px;
 	font-family: var(--font-text);
+	line-height: 1.5;
+}
+
+.babylon-form-date {
+	font-variant-numeric: tabular-nums;
+}
+
+.babylon-form-date::-webkit-datetime-edit {
+	padding: 0;
 }
 
 .babylon-form-footer {
@@ -1970,23 +2048,34 @@
 .babylon-rating {
 	display: flex;
 	align-items: center;
-	gap: var(--size-2-2);
+	gap: var(--size-4-2);
 	flex-wrap: wrap;
+	min-height: 32px;
+}
+
+.babylon-rating-value {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--size-2-2);
+	flex-shrink: 0;
 }
 
 .babylon-rating-input {
-	width: 84px;
-	min-width: 0;
-	background: var(--babylon-bg-input);
-	border: 1px solid var(--babylon-border);
-	border-radius: var(--babylon-radius-control);
-	color: var(--babylon-text-primary);
-	padding: 6px 8px;
+	width: 68px;
+	padding-right: 4px;
+	text-align: center;
+	font-variant-numeric: tabular-nums;
+}
+
+.babylon-rating-scale {
+	color: var(--babylon-text-faint);
+	font-size: var(--font-ui-smaller);
 }
 
 .babylon-rating-stars {
 	display: inline-flex;
-	gap: 2px;
+	align-items: center;
+	gap: 1px;
 }
 
 .babylon-rating-star {
@@ -1996,14 +2085,15 @@
 	padding: 2px;
 	background: transparent;
 	border: none;
+	border-radius: var(--babylon-radius-sm);
 	color: var(--babylon-text-faint);
 	cursor: pointer;
 	transition: color var(--babylon-transition), transform var(--babylon-transition);
 }
 
 .babylon-rating-star svg {
-	width: 18px;
-	height: 18px;
+	width: 17px;
+	height: 17px;
 }
 
 .babylon-rating-star:hover {
@@ -2017,7 +2107,6 @@
 
 .babylon-rating-star:focus-visible {
 	box-shadow: 0 0 0 2px var(--babylon-border-focus);
-	border-radius: var(--babylon-radius-sm);
 	outline: none;
 }
 
@@ -2055,12 +2144,27 @@
 		grid-template-columns: 1fr;
 	}
 
-	.babylon-form-header-actions {
-		padding-top: 0;
+	.babylon-form-bar {
+		gap: var(--size-4-2);
+		margin-top: -40px;
 	}
 
 	.babylon-form-cover {
-		width: 60px;
+		width: 64px;
+	}
+
+	.babylon-form-title {
+		font-size: 1rem;
+	}
+
+	.babylon-form-footer {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.babylon-form-footer-left,
+	.babylon-form-footer-right {
+		justify-content: flex-end;
 	}
 }
 

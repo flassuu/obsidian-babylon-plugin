@@ -2,8 +2,7 @@ import { Notice, Setting, setIcon } from 'obsidian';
 import type BabylonPlugin from '../../main';
 import { tr } from '../../i18n';
 import { getAnilistAuthUrl, testAnilistToken } from '../../utils/fetcher';
-import { normalizePath } from './media';
-import { addFolderPicker, addFilePicker } from '../ui/FolderPicker';
+import { addFolderPicker } from '../ui/FolderPicker';
 import { createCollapsible, createObsidianToggle } from '../ui/CollapsibleSection';
 import { addSecretInput } from '../ui/SecretInput';
 import { PresetManagerModal } from '../../presets/ui/PresetManagerModal';
@@ -223,9 +222,7 @@ export function createAnimeSection(containerEl: HTMLElement, plugin: BabylonPlug
 	});
 	createPresetSection(presets.body, plugin);
 
-	// Output folder - the folder picker lives in the group header, the body
-	// carries the optional media-type template override
-	// Output folder and body template, as regular rows inside one card
+	// Output folder - the body template is per-preset, so only the folder lives here
 	const output = createCollapsible(containerEl, {
 		title: tr('settings-output'),
 		desc: tr('settings-output-desc'),
@@ -241,15 +238,6 @@ export function createAnimeSection(containerEl: HTMLElement, plugin: BabylonPlug
 			.setDesc(tr('settings-folder-desc'));
 		addFolderPicker(folderSetting, app, animeSettings.folder, (value) => {
 			animeSettings.folder = value;
-			void plugin.saveSettings();
-		});
-
-		const templateSetting = new Setting(output.body)
-			.setName(tr('settings-template'))
-			.setDesc(tr('settings-template-desc'));
-
-		addFilePicker(templateSetting, app, animeSettings.templatePath, (value) => {
-			animeSettings.templatePath = normalizePath(app, value);
 			void plugin.saveSettings();
 		});
 	}

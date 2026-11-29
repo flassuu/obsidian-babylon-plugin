@@ -3,6 +3,7 @@
 
 import type { MediaType } from '../../types';
 import type { MediaPreset, PresetField, PresetFieldType } from '../../presets/types';
+import { advancedScorePropertyPrefix, isAdvancedScoresObject } from '../../presets/types';
 import type { FieldWidget, RatingConfig } from '../../fields/types';
 import { getFieldByKey, getCategories } from '../../fields/FieldRegistry';
 
@@ -13,6 +14,8 @@ export interface FormFieldModel {
 	type: PresetFieldType;
 	widget: FieldWidget;
 	labelKey: string | null;
+	// explicit display label (custom sub-scores); falls back to labelKey/humanize
+	label?: string;
 	category: string;
 	value: string | number | boolean | string[] | null;
 	options?: string[];
@@ -82,10 +85,23 @@ function normalizeValue(value: unknown): string | number | boolean | string[] | 
 	if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
 		return value;
 	}
+	if (value instanceof Date && !isNaN(value.getTime())) {
+		const y = value.getFullYear();
+		const m = String(value.getMonth() + 1).padStart(2, '0');
+		const d = String(value.getDate()).padStart(2, '0');
+		return `${y}-${m}-${d}`;
+	}
 	if (Array.isArray(value)) {
 		return value.map((v) => String(v));
 	}
 	return null;
+}
+
+// A field appears in the form when it is explicitly marked inForm, or — for
+// presets saved before the flag existed — when it is a personal tracking field.
+export function fieldInForm(mediaType: MediaType, field: PresetField): boolean {
+	if (field.inForm !== undefined) return field.inForm;
+	return !!getFieldByKey(mediaType, field.apiKey)?.personal;
 }
 
 export function buildFormSchema(
@@ -97,7 +113,34 @@ export function buildFormSchema(
 	const models: FormFieldModel[] = [];
 
 	for (const field of fields) {
+		// the aggregate advancedScores field is not editable as one value; each
+		// custom sub-score stored as aS_<sub> gets its own numeric input
+		if (isAdvancedScoresObject(field.apiKey)) {
+			if (!fieldInForm(mediaType, field)) continue;
+			const def = getFieldByKey(mediaType, field.apiKey);
+			const prefix = advancedScorePropertyPrefix(field.property);
+			for (const key of Object.keys(fm)) {
+				if (!key.startsWith(prefix)) continue;
+				const raw = fm[key];
+				if (typeof raw !== 'number' && typeof raw !== 'string') continue;
+				models.push({
+					field,
+					apiKey: `advancedScores.${key.slice(prefix.length)}`,
+					property: key,
+					type: 'number',
+					widget: 'number',
+					labelKey: null,
+					label: humanize(key.slice(prefix.length)),
+					category: def?.category ?? 'personal',
+					value: normalizeValue(raw),
+					rating: field.rating,
+				});
+			}
+			continue;
+		}
+
 		if (field.type === 'object') continue; // complex objects are not editable in 1.0
+		if (!fieldInForm(mediaType, field)) continue;
 		const def = getFieldByKey(mediaType, field.apiKey);
 		const apiKey = field.apiKey;
 		models.push({

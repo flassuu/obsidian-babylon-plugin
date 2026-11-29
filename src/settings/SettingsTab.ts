@@ -6,6 +6,7 @@ import { createApiSection } from './sections/api';
 import {
 	renderAnimeTab,
 	renderComingSoonTab,
+	renderGamesTab,
 	renderMovieSeriesTab,
 } from './sections/media';
 import { preserveReRenderState } from '../utils/scroll';
@@ -126,8 +127,7 @@ export class BabylonSettingTab extends PluginSettingTab {
 					id: 'game',
 					label: tr('settings-media-game'),
 					icon: 'gamepad-2',
-					comingSoon: true,
-					render: (body) => renderComingSoonTab(body, this.plugin),
+					render: (body) => renderGamesTab(body, this.plugin),
 				},
 				{
 					id: 'book',

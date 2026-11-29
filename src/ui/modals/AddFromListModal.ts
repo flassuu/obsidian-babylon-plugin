@@ -16,7 +16,11 @@ query ($userId: Int!, $type: MediaType) {
         status
         score
         progress
+        repeat
+        progressVolumes
         notes
+        startedAt { year month day }
+        completedAt { year month day }
 		media {
 		  id
 		  title { romaji english native }
@@ -41,7 +45,11 @@ interface ListEntry {
 	status: string | null;
 	score: number | null;
 	progress: number | null;
+	repeat: number | null;
+	progressVolumes: number | null;
 	notes: string | null;
+	startedAt: { year: number; month: number; day: number } | null;
+	completedAt: { year: number; month: number; day: number } | null;
 	media: {
 		id: number;
 		title: { romaji: string | null; english: string | null; native: string | null };
@@ -146,7 +154,7 @@ export class AddFromListModal extends Modal {
 
 			const card = this.listContainer.createDiv({
 				cls: 'babylon-list-entry',
-				attr: { role: 'button', tabindex: '0', 'aria-label': title },
+				attr: { role: 'button', tabindex: '0' },
 			});
 
 			if (media.coverImage?.large) {
@@ -201,10 +209,7 @@ export class AddFromListModal extends Modal {
 		}
 		if (full) {
 			// merge personal list fields on top of fetched details
-			full.status = entry.status?.toLowerCase() ?? 'not_started';
-			full.score = entry.score;
-			full.progress = entry.progress;
-			full.notes = entry.notes;
+			this.mergeListEntry(full, entry);
 			this.close();
 			this.onSelect(full);
 			return;
@@ -228,14 +233,24 @@ export class AddFromListModal extends Modal {
 			episodes: media.episodes ?? null,
 			sourceId,
 			provider: 'anilist',
-			status: entry.status?.toLowerCase() ?? 'not_started',
-			score: entry.score,
-			progress: entry.progress,
-			notes: entry.notes,
 		};
+		this.mergeListEntry(details, entry);
 
 		this.close();
 		this.onSelect(details);
+	}
+
+	// copy the user's tracked fields into details using the canonical keys the
+	// provider and sync engine expect (myStatus, score, progress, …)
+	private mergeListEntry(details: MediaDetails, entry: ListEntry): void {
+		details.myStatus = entry.status ?? null;
+		details.score = entry.score;
+		details.progress = entry.progress;
+		details.repeat = entry.repeat ?? null;
+		details.notes = entry.notes;
+		details.progressVolumes = entry.progressVolumes ?? null;
+		details.startedAt = entry.startedAt ?? null;
+		details.completedAt = entry.completedAt ?? null;
 	}
 
 	private pickTitle(title: { romaji?: string | null; english?: string | null; native?: string | null }): string {

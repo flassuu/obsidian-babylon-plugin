@@ -9,12 +9,12 @@ const preset: MediaPreset = {
 	name: 'Main',
 	isDefault: true,
 	fields: [
-		{ id: 'f1', apiKey: 'title', property: 'title', type: 'string', order: 0, sync: false },
+		{ id: 'f1', apiKey: 'title', property: 'title', type: 'string', order: 0, sync: false, inForm: true },
 		{ id: 'f2', apiKey: 'score', property: 'score', type: 'number', order: 1, sync: true },
 		{ id: 'f3', apiKey: 'myStatus', property: 'MediaStatus', type: 'string', order: 2, sync: true },
-		{ id: 'f4', apiKey: 'description', property: 'description', type: 'string', order: 3, sync: false },
-		{ id: 'f5', apiKey: 'genres', property: 'genres', type: 'array', order: 4, sync: false },
-		{ id: 'f6', apiKey: 'customThing', property: 'custom_thing', type: 'string', order: 5, sync: false },
+		{ id: 'f4', apiKey: 'description', property: 'description', type: 'string', order: 3, sync: false, inForm: true },
+		{ id: 'f5', apiKey: 'genres', property: 'genres', type: 'array', order: 4, sync: false, inForm: true },
+		{ id: 'f6', apiKey: 'customThing', property: 'custom_thing', type: 'string', order: 5, sync: false, inForm: true },
 	],
 };
 
@@ -60,7 +60,55 @@ describe('form schema', () => {
 		expect(readFormValue({ Title: 'X' }, 'title', 'title')).toBe('X');
 	});
 
+	it('renders YAML Date values as an ISO string', () => {
+		expect(readFormValue({ startedAt: new Date(2024, 2, 2) }, 'startedAt', 'startedAt')).toBe('2024-03-02');
+	});
+
 	it('humanizes unknown keys', () => {
 		expect(humanize('advancedScores.Story')).toBe('Advanced Scores Story');
+	});
+
+	it('shows only fields marked inForm (personal fields fall back to on)', () => {
+		const schema = buildFormSchema(
+			'anime',
+			{
+				name: 'Main',
+				isDefault: true,
+				fields: [
+					// personal, no explicit flag -> included by fallback
+					{ id: 'a', apiKey: 'score', property: 'score', type: 'number', order: 0, sync: true },
+					// identity, no flag -> excluded
+					{ id: 'b', apiKey: 'title', property: 'title', type: 'string', order: 1, sync: false },
+					// explicitly enabled non-personal -> included
+					{ id: 'c', apiKey: 'description', property: 'description', type: 'string', order: 2, sync: false, inForm: true },
+					// explicitly disabled -> excluded
+					{ id: 'd', apiKey: 'notes', property: 'notes', type: 'string', order: 3, sync: true, inForm: false },
+				],
+			},
+			{ score: 8, title: 'X', description: 'D', notes: 'n' },
+		);
+		const keys = schema.groups.flatMap((g) => g.fields).map((f) => f.apiKey).sort();
+		expect(keys).toEqual(['description', 'score']);
+	});
+
+	it('expands custom advanced scores into editable numeric fields', () => {
+		const schema = buildFormSchema(
+			'anime',
+			{
+				name: 'Main',
+				isDefault: true,
+				fields: [
+					{ id: 'a', apiKey: 'advancedScores', property: 'advancedScores', type: 'object', order: 0, sync: true, inForm: true },
+				],
+			},
+			{ aS_story: 8, aS_visualDirection: 8.5, other: 'x' },
+		);
+		const fields = schema.groups.flatMap((g) => g.fields);
+		const byProperty = (property: string) => fields.find((f) => f.property === property)!;
+		expect(byProperty('aS_story').value).toBe(8);
+		expect(byProperty('aS_story').widget).toBe('number');
+		expect(byProperty('aS_story').label).toBe('Story');
+		expect(byProperty('aS_visualDirection').label).toBe('Visual Direction');
+		expect(fields.some((f) => f.property === 'other')).toBe(false);
 	});
 });

@@ -11,7 +11,7 @@ import type BabylonPlugin from '../main';
 export type ImageKind = 'cover' | 'banner';
 
 const COVER_KEYS = ['cover', 'poster', 'thumbnail', 'image'];
-const BANNER_KEYS = ['bannerImage', 'banner', 'banner_url', 'bannerUrl'];
+const BANNER_KEYS = ['banner', 'bannerImage', 'bannerUrl', 'banner_url'];
 
 function firstString(fm: Record<string, unknown>, keys: string[]): string | null {
 	for (const key of keys) {

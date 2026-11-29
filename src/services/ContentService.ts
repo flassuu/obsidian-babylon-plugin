@@ -82,12 +82,10 @@ export class ContentService {
 
 			new Notice(`${tr('create-note-success')}: ${details.title}`);
 
-			// auto-open newly created anime notes
-			if (file && type === 'anime') {
-				const leaf = this.app.workspace.getLeaf();
-				if (leaf) {
-					await leaf.openFile(file);
-				}
+			// open the fresh note in its own tab in the active (main) window
+			if (file) {
+				const leaf = this.app.workspace.getLeaf('tab');
+				if (leaf) await leaf.openFile(file);
 			}
 
 			return file;

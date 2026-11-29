@@ -61,4 +61,15 @@ export function createGeneralSection(
 			void plugin.saveSettings();
 		},
 	);
+
+	new Setting(containerEl)
+		.setName(tr('settings-open-form-on-create'))
+		.setDesc(tr('settings-open-form-on-create-desc'))
+		.addToggle((toggle) => {
+			toggle.setValue(plugin.settings.openFormOnCreate);
+			toggle.onChange(async (value) => {
+				plugin.settings.openFormOnCreate = value;
+				await plugin.saveSettings();
+			});
+		});
 }
