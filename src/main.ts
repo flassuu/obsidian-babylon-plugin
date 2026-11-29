@@ -39,6 +39,7 @@ class TypePickerModal extends Modal {
 			const btn = contentEl.createEl('button', {
 				text: tr(type),
 				cls: 'mod-cta babylon-type-btn',
+				attr: { type: 'button' },
 			});
 			btn.addEventListener('click', () => {
 				this.close();
@@ -68,6 +69,7 @@ class SourcePickerModal extends Modal {
 		const searchBtn = contentEl.createEl('button', {
 			text: tr('search-anilist'),
 			cls: 'mod-cta babylon-source-btn',
+			attr: { type: 'button' },
 		});
 		searchBtn.addEventListener('click', () => {
 			this.close();
@@ -77,6 +79,7 @@ class SourcePickerModal extends Modal {
 		const listBtn = contentEl.createEl('button', {
 			text: tr('from-my-list'),
 			cls: 'mod-cta babylon-source-btn',
+			attr: { type: 'button' },
 		});
 		listBtn.addEventListener('click', () => {
 			this.close();

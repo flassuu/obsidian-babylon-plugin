@@ -34,9 +34,11 @@ export function createCollapsible(
 	});
 	if (config.key) group.dataset.collapseKey = config.key;
 
+	const foldable = config.toggleable !== false;
 	const header = group.createDiv({
 		cls: 'setting-item setting-item-heading babylon-collapsible-header'
-			+ (config.toggleable === false ? ' mod-static' : ''),
+			+ (foldable ? '' : ' mod-static'),
+		attr: foldable ? { role: 'button', tabindex: '0' } : {},
 	});
 
 	const name = header.createDiv({ cls: 'setting-item-name' });
@@ -61,12 +63,20 @@ export function createCollapsible(
 
 	const applyState = (open: boolean): void => {
 		group.toggleClass('is-open', open);
+		if (foldable) header.setAttribute('aria-expanded', String(open));
 	};
 	applyState(config.defaultOpen ?? false);
 
-	// foldable groups fold on header click; toggle-driven groups stay static
-	if (config.toggleable !== false) {
-		header.addEventListener('click', () => applyState(!group.classList.contains('is-open')));
+	// foldable groups fold on click and on Enter/Space; toggle-driven groups
+	// stay static and follow their header control instead
+	if (foldable) {
+		const toggle = (): void => applyState(!group.classList.contains('is-open'));
+		header.addEventListener('click', toggle);
+		header.addEventListener('keydown', (event) => {
+			if (event.key !== 'Enter' && event.key !== ' ') return;
+			event.preventDefault();
+			toggle();
+		});
 	}
 
 	return {

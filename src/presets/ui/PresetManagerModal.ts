@@ -247,7 +247,7 @@ export class PresetManagerModal extends Modal {
 		if (this.backEl) return;
 		const btn = this.modalEl.createEl('button', {
 			cls: 'babylon-preset-back-button',
-			attr: { 'aria-label': tr('preset-back') },
+			attr: { 'aria-label': tr('preset-back'), type: 'button' },
 		});
 		setIcon(btn, 'arrow-left');
 		btn.addEventListener('click', () => this.renderList());
@@ -322,17 +322,17 @@ export class PresetManagerModal extends Modal {
 		info.createSpan({ text: meta.join(' · '), cls: 'babylon-preset-settings-count' });
 
 		const btns = row.createDiv({ cls: 'babylon-preset-settings-btns' });
-		const editBtn = btns.createEl('button', { cls: 'mod-muted', text: '' });
+		const editBtn = btns.createEl('button', { cls: 'mod-muted', text: '', attr: { type: 'button' } });
 		setIcon(editBtn, 'pencil');
 		editBtn.append(tr('preset-edit'));
 		editBtn.setAttribute('title', tr('preset-edit'));
 		editBtn.addEventListener('click', () => this.startEdit(preset));
-		const dupBtn = btns.createEl('button', { cls: 'mod-muted', text: '' });
+		const dupBtn = btns.createEl('button', { cls: 'mod-muted', text: '', attr: { type: 'button' } });
 		setIcon(dupBtn, 'copy');
 		dupBtn.append(tr('preset-duplicate'));
 		dupBtn.setAttribute('title', tr('preset-duplicate'));
 		dupBtn.addEventListener('click', () => void this.duplicate(preset));
-		const delBtn = btns.createEl('button', { cls: 'mod-warning', text: '' });
+		const delBtn = btns.createEl('button', { cls: 'mod-warning', text: '', attr: { type: 'button' } });
 		setIcon(delBtn, 'trash');
 		delBtn.append(tr('preset-delete'));
 		delBtn.setAttribute('title', tr('preset-delete'));
@@ -457,6 +457,7 @@ export class PresetManagerModal extends Modal {
 		// create-template button placed to the LEFT of the file field
 		const createBtn = templateSetting.controlEl.createEl('button', {
 			cls: 'babylon-preset-create-template',
+			attr: { type: 'button' },
 		});
 		setIcon(createBtn, 'file-plus');
 		createBtn.setAttribute('aria-label', tr('preset-template-create'));
@@ -471,7 +472,7 @@ export class PresetManagerModal extends Modal {
 		const iconEl = fieldsHeader.createDiv({ cls: 'babylon-preset-fields-title-icon' });
 		setIcon(iconEl, 'list');
 		fieldsHeader.createDiv({ cls: 'babylon-preset-fields-title-text', text: tr('preset-fields') });
-		const pickBtn = fieldsHeader.createEl('button', { cls: 'babylon-preset-pick-many' });
+		const pickBtn = fieldsHeader.createEl('button', { cls: 'babylon-preset-pick-many', attr: { type: 'button' } });
 		setIcon(pickBtn, 'list-plus');
 		pickBtn.append(tr('preset-fields-add'));
 		pickBtn.setAttribute('aria-label', tr('preset-fields-add-desc'));
@@ -850,7 +851,7 @@ export class PresetManagerModal extends Modal {
 
 		// drag handle: reorder the field by dragging the grip (icon only)
 		const move = row.createDiv({ cls: 'babylon-preset-move' });
-		const handle = move.createEl('button', { cls: 'babylon-preset-drag-handle' });
+		const handle = move.createEl('button', { cls: 'babylon-preset-drag-handle', attr: { type: 'button' } });
 		setIcon(handle, 'grip-vertical');
 		handle.setAttribute('aria-label', tr('preset-drag-handle'));
 		handle.addEventListener('mousedown', () => {
@@ -932,7 +933,7 @@ export class PresetManagerModal extends Modal {
 		api.addEventListener('input', () => {
 			field.apiKey = api.value.trim();
 		});
-		const pickBtn = apiBox.createEl('button', { cls: 'babylon-preset-pick' });
+		const pickBtn = apiBox.createEl('button', { cls: 'babylon-preset-pick', attr: { type: 'button' } });
 		setIcon(pickBtn, 'search');
 		pickBtn.setAttribute('aria-label', tr('preset-pick-field'));
 		pickBtn.addEventListener('click', () => {
@@ -991,7 +992,7 @@ export class PresetManagerModal extends Modal {
 		});
 
 		const actions = row.createDiv({ cls: 'babylon-preset-column-actions' });
-		const expandBtn = actions.createEl('button', { cls: 'babylon-preset-expand' });
+		const expandBtn = actions.createEl('button', { cls: 'babylon-preset-expand', attr: { type: 'button' } });
 		const isExpanded = state.expandedFormat.has(field.id);
 		setIcon(expandBtn, isExpanded ? 'chevron-down' : 'chevron-right');
 		expandBtn.setAttribute('aria-label', tr('preset-format'));
@@ -1006,7 +1007,7 @@ export class PresetManagerModal extends Modal {
 			if (box) this.renderFields(box as HTMLElement, state);
 		});
 
-		const removeBtn = actions.createEl('button', { cls: 'babylon-preset-remove' });
+		const removeBtn = actions.createEl('button', { cls: 'babylon-preset-remove', attr: { type: 'button' } });
 		setIcon(removeBtn, 'x');
 		removeBtn.setAttribute('aria-label', tr('preset-remove-field'));
 		removeBtn.addEventListener('click', () => this.removeField(field.id));
@@ -1050,6 +1051,7 @@ export class PresetManagerModal extends Modal {
 		mapEl.createEl('button', {
 			cls: 'babylon-preset-vmap-add',
 			text: '+ ' + tr('preset-format-value-map-add'),
+			attr: { type: 'button' },
 		}).addEventListener('click', () => {
 			state.vmaps.get(field.id)!.push({ from: '', to: '' });
 			this.renderEditor();
@@ -1100,13 +1102,14 @@ export class PresetManagerModal extends Modal {
 		from.addEventListener('input', () => {
 			rows[idx]!.from = from.value;
 		});
-		row.createSpan({ text: '→', cls: 'babylon-preset-vmap-arrow' });
+		const arrow = row.createSpan({ cls: 'babylon-preset-vmap-arrow' });
+		setIcon(arrow, 'arrow-right');
 		const to = row.createEl('input', { attr: { type: 'text', placeholder: tr('preset-vmap-to') } });
 		to.value = rows[idx]!.to;
 		to.addEventListener('input', () => {
 			rows[idx]!.to = to.value;
 		});
-		const removeBtn = row.createEl('button', { cls: 'babylon-preset-vmap-remove' });
+		const removeBtn = row.createEl('button', { cls: 'babylon-preset-vmap-remove', attr: { type: 'button' } });
 		setIcon(removeBtn, 'x');
 		removeBtn.addEventListener('click', () => {
 			rows.splice(idx, 1);

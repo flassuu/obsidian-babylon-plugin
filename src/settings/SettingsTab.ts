@@ -17,6 +17,8 @@ export class BabylonSettingTab extends PluginSettingTab {
 
 	display(): void {
 		const { containerEl } = this;
+		// root scope for the --babylon-* design tokens
+		containerEl.addClass('babylon-scope');
 
 		// rebuild content but keep the scroll position and expanded <details>
 		preserveReRenderState(containerEl, () => {
@@ -30,9 +32,9 @@ export class BabylonSettingTab extends PluginSettingTab {
 		const titleRow = left.createDiv({ cls: 'babylon-about-title-row' });
 		titleRow.createSpan({ cls: 'babylon-about-name', text: this.plugin.manifest.name });
 		titleRow.createSpan({ cls: 'babylon-about-version', text: tr('settings-about-version', { version: 'v' + this.plugin.manifest.version }) });
-		const changelogBtn = titleRow.createSpan({
+		const changelogBtn = titleRow.createEl('button', {
 			cls: 'babylon-changelog-btn',
-			attr: { 'aria-label': tr('settings-about-changelog') },
+			attr: { type: 'button', 'aria-label': tr('settings-about-changelog') },
 		});
 		setIcon(changelogBtn, 'scroll-text');
 		changelogBtn.addEventListener('click', () => {
@@ -41,7 +43,11 @@ export class BabylonSettingTab extends PluginSettingTab {
 
 		const authorP = left.createEl('p', { cls: 'babylon-about-author' });
 		authorP.insertAdjacentText('afterbegin', 'by ');
-		authorP.createEl('a', { href: 'https://github.com/flassuu', text: 'flassuu' });
+		authorP.createEl('a', {
+			href: 'https://github.com/flassuu',
+			text: 'flassuu',
+			attr: { target: '_blank', rel: 'noopener' },
+		});
 
 		left.createEl('p', {
 			cls: 'babylon-about-desc',
@@ -81,7 +87,11 @@ export class BabylonSettingTab extends PluginSettingTab {
 		];
 
 		for (const link of links) {
-			const btn = right.createEl('a', { cls: 'babylon-about-btn', href: link.url });
+			const btn = right.createEl('a', {
+				cls: 'babylon-about-btn',
+				href: link.url,
+				attr: { target: '_blank', rel: 'noopener' },
+			});
 			if (link.discordSvg) {
 				createDiscordIcon(btn);
 			} else if (link.icon) {

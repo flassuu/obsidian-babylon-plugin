@@ -31,8 +31,9 @@ export function readFrontmatter(app: App, file: TFile): Record<string, unknown> 
 // frontmatter is the source of truth; the filename pattern is only a fallback
 export function resolveSourceId(app: App, file: TFile): string | null {
 	const raw = readFrontmatter(app, file)['sourceId'];
-	if (raw !== undefined && raw !== null && String(raw).trim() !== '') {
-		return String(raw).trim();
+	if (typeof raw === 'string' || typeof raw === 'number') {
+		const id = String(raw).trim();
+		if (id !== '') return id;
 	}
 	return extractSourceId(file.name);
 }
@@ -118,7 +119,7 @@ export class SyncEngine {
 				const remoteVal = this.coerceValue(formatted, target.type);
 
 				const eq = this.valuesEqual(localVal, remoteVal, target.type);
-				this.debug('cmp', `${file.name} ${target.apiKey}: L=${localVal} R=${remoteVal} ${eq?'eq':'★'}`);
+				this.debug('cmp', `${file.name} ${target.apiKey}: L=${localVal} R=${remoteVal} ${eq?'eq':'DIFF'}`);
 
 				if (!eq) {
 					changes.push({
@@ -243,7 +244,7 @@ export class SyncEngine {
 			const localVal = this.coerceValue(fm[subKey] as string | number | boolean | null | undefined, 'number');
 			const remoteVal = this.coerceValue(remoteRaw, 'number');
 			const eq = this.valuesEqual(localVal, remoteVal, 'number');
-			this.debug('ascore', `${subKey}: L=${localVal} R=${remoteVal} ${eq?'eq':'★'}`);
+			this.debug('ascore', `${subKey}: L=${localVal} R=${remoteVal} ${eq?'eq':'DIFF'}`);
 			if (!eq) {
 				changes.push({
 					fieldKey: remoteKey,

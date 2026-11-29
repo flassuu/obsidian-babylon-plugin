@@ -70,7 +70,14 @@ function createConnectionUI(containerEl: HTMLElement, plugin: BabylonPlugin): vo
 					if (result.meanScore !== undefined) parts.push(`${tr('settings-test-score')}: ${result.meanScore}`);
 					testSetting.setDesc(parts.join(' | '));
 				} else {
-					testSetting.setDesc('\u2717 ' + (result.error ?? tr('settings-test-unknown-error')));
+					// error state: Lucide icon instead of a text symbol
+					const descEl = testSetting.descEl;
+					descEl.empty();
+					const iconEl = descEl.createSpan({ cls: 'babylon-status-icon' });
+					setIcon(iconEl, 'circle-x');
+					descEl.createSpan({
+						text: ' ' + (result.error ?? tr('settings-test-unknown-error')),
+					});
 				}
 			});
 		});
@@ -91,7 +98,6 @@ function createClearIgnoresUI(containerEl: HTMLElement, plugin: BabylonPlugin): 
 				plugin.settings.noteIgnoreOverrides = {};
 				void plugin.saveSettings().then(() => {
 					new Notice(tr('sync-ignores-cleared'));
-					plugin.settingsTab.display();
 				});
 			});
 		});

@@ -22,7 +22,7 @@ export class ConfirmModal extends Modal {
 
 		const btnContainer = contentEl.createDiv({ cls: 'babylon-confirm-buttons' });
 
-		const cancelBtn = btnContainer.createEl('button', { text: tr('no') });
+		const cancelBtn = btnContainer.createEl('button', { text: tr('no'), attr: { type: 'button' } });
 		cancelBtn.addEventListener('click', () => {
 			this.resolved = true;
 			this.close();
@@ -32,6 +32,7 @@ export class ConfirmModal extends Modal {
 		const confirmBtn = btnContainer.createEl('button', {
 			text: tr('yes'),
 			cls: 'mod-cta',
+			attr: { type: 'button' },
 		});
 		confirmBtn.addEventListener('click', () => {
 			this.resolved = true;

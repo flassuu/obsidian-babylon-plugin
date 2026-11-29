@@ -32,6 +32,17 @@
 	--babylon-transition: 160ms cubic-bezier(0.2, 0, 0, 1);
 }
 
+/* inline status icon next to a setting description (errors, hints) */
+.babylon-status-icon {
+	display: inline-flex;
+	vertical-align: middle;
+	color: var(--babylon-danger);
+}
+.babylon-status-icon svg {
+	width: 14px;
+	height: 14px;
+}
+
 .babylon-search-result {
 	padding: 0.5em 0;
 }
@@ -1005,7 +1016,7 @@
 /* divider under the box title while open — the "-" between the title
    and the first row from the scheme */
 .babylon-collapsible:not(.babylon-collapsible-level-1):not(:has(> .setting-items > .babylon-collapsible)).is-open > .babylon-collapsible-header {
-	border-bottom: 1px solid var(--background-modifier-border);
+	border-bottom: 1px solid var(--babylon-border);
 }
 
 /* proper vertical padding for headers inside boxes so the title is

@@ -48,7 +48,7 @@ export class AddContentModal extends SuggestModal<SearchResult> {
 	}
 
 	renderSuggestion(result: SearchResult, el: HTMLElement): void {
-		const wrapper = el.createDiv({ cls: 'babylon-search-result' });
+		const wrapper = el.createDiv({ cls: 'babylon-search-result babylon-scope' });
 		wrapper.createEl('strong', { text: result.title });
 
 		const meta: string[] = [];
@@ -57,7 +57,7 @@ export class AddContentModal extends SuggestModal<SearchResult> {
 		if (meta.length) {
 			wrapper.createSpan({
 				cls: 'babylon-search-meta',
-				text: ` \u2014 ${meta.join(', ')}`,
+				text: ` - ${meta.join(', ')}`,
 			});
 		}
 	}

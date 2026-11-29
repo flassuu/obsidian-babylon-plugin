@@ -77,6 +77,7 @@ export class AddFromListModal extends Modal {
 	async onOpen(): Promise<void> {
 		const { contentEl } = this;
 		contentEl.empty();
+		contentEl.addClass('babylon-scope');
 		contentEl.createEl('h2', { text: tr('add-from-list') });
 
 		const loadingEl = contentEl.createEl('p', { text: 'Loading...' });
@@ -161,7 +162,7 @@ export class AddFromListModal extends Modal {
 			if (status) meta.push(status);
 			if (media.format) meta.push(media.format);
 			if (entry.progress !== null) meta.push(`${entry.progress}/${media.episodes ?? '?'}`);
-			if (entry.score !== null) meta.push(`\u2605 ${entry.score}`);
+			if (entry.score !== null) meta.push(`${tr('field-score')}: ${entry.score}`);
 			if (meta.length) {
 				info.createDiv({
 					text: meta.join(' \u00b7 '),

@@ -159,17 +159,15 @@ export class SyncReviewModal extends Modal {
 		});
 
 		// field info - show the frontmatter property name as the label
-		const label = change.propertyName;
-		const localStr = change.localValue ?? '-';
-		const remoteStr = change.remoteValue ?? '-';
-		row.createSpan({
-			text: `${label}: ${localStr} → ${remoteStr}`,
-			cls: 'babylon-sync-field-label',
-		});
+		const labelEl = row.createSpan({ cls: 'babylon-sync-field-label' });
+		labelEl.appendText(`${change.propertyName}: ${change.localValue ?? '-'} `);
+		setIcon(labelEl, 'arrow-right');
+		labelEl.appendText(` ${change.remoteValue ?? '-'}`);
 
 		// ignore button
 		const ignoreBtn = row.createEl('button', {
 			cls: 'babylon-sync-ignore-btn',
+			attr: { type: 'button' },
 		});
 		setIcon(ignoreBtn, 'eye-off');
 		ignoreBtn.addEventListener('click', () => {
