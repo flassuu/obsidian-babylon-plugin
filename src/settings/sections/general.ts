@@ -38,7 +38,7 @@ export function createGeneralSection(
 		text: formatDate(new Date(), plugin.settings.dateFormat),
 	});
 	dateFormatSetting.addText((text) => {
-		text.setPlaceholder('YYYY-MM-DD');
+		text.setPlaceholder(tr('settings-date-format-placeholder'));
 		text.setValue(plugin.settings.dateFormat);
 		text.inputEl.addClass('babylon-date-format-input');
 		text.onChange((value) => {
