@@ -1,6 +1,6 @@
 # Babylon
 
-**Babylon** is an Obsidian plugin for building a universal media library inside your vault. Search, track, and organize your anime, movies, series, games, and books with metadata from external APIs and bidirectional sync.
+**Babylon** is an Obsidian plugin that builds a media library inside your vault. It searches AniList, creates notes from visual presets, and syncs your progress one way into frontmatter.
 
 ## Features
 

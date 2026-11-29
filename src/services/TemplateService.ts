@@ -108,7 +108,7 @@ export class TemplateService {
 			'episodes: {{episodes}}',
 			'averageScore: {{averageScore}}',
 			'genres:',
-			'{{genre_list}}',
+			'{{genres_list}}',
 			'cover: "{{cover}}"',
 			'source_id: "{{sourceId}}"',
 			'provider: "{{provider}}"',

@@ -36,7 +36,7 @@ export interface BabylonSettings {
 	apiKeys: {
 		omdb: string;
 		rawg: string;
-		googleBooks: string;
+		googlebooks: string;
 		steam: string;
 	};
 	anilistAuth: AnilistAuthSettings;

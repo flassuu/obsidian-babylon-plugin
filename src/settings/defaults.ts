@@ -15,7 +15,7 @@ export const DEFAULT_SETTINGS: BabylonSettings = {
 	apiKeys: {
 		omdb: '',
 		rawg: '',
-		googleBooks: '',
+		googlebooks: '',
 		steam: '',
 	},
 	anilistAuth: {
