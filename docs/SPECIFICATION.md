@@ -56,7 +56,9 @@ src/
 │   ├── anilist.ts          # AniList GraphQL (anime)
 │   ├── anilistListSync.ts  # AniList list-sync capability
 │   ├── anilistListWrite.ts # AniList write-back (two-way sync)
-│   └── omdb.ts             # OMDb REST (movie, series)
+│   ├── omdb.ts             # OMDb REST (movie, series)
+│   ├── rawg.ts             # RAWG REST (game)
+│   └── hltb.ts             # HowLongToBeat completion times (best-effort)
 ├── rendering/
 │   └── images.ts           # banner/cover code blocks + resolver
 ├── services/
@@ -156,6 +158,10 @@ interface ListWriteAdapter {
   every provider that serves a type, for the settings picker).
 - `media.search` is given the media type so one provider can serve several
   types with different endpoints (OMDb `type=movie|series`).
+- AniList's `search` only matches whole words. When it returns nothing, the
+  provider falls back to a cached 100-title popularity catalog and ranks local
+  matches (title prefix, word prefix, substring), so `fri` finds Frieren without
+  extra requests on every keystroke.
 
 ### 4.2 AniList (`anime`)
 
@@ -166,8 +172,11 @@ interface ListWriteAdapter {
 - Personal data lives in `mediaListEntry` and is flattened into `MediaDetails`
   (`progress`, `score`, `myStatus`, `startedAt`, `completedAt`, `notes`,
   `repeat`, `progressVolumes`, `advancedScores`, plus `advancedScore_<camel>`).
+  In notes, the personal free-text field is written as `review` (the provider
+  key stays `notes`, so write-back is unchanged).
 - `listSync` reads `MediaListCollection` (all) or `Media.mediaListEntry`
-  (single) and flattens entries for sync.
+  (single) and flattens entries for sync. AniList requires a user id, so the
+  adapter resolves the viewer id once per token and caches it.
 - Authentication: OAuth implicit flow. The user pastes a token; it is verified
   with the `Viewer` query.
 - Required fields are kept in `always` (title, year, cover, genres, …), so the
@@ -178,14 +187,43 @@ interface ListWriteAdapter {
 - REST at `https://www.omdbapi.com/`, API key in settings (`apiKeys.omdb`).
 - Search: `?s=<query>&type=movie|series`; results map `imdbID` → `sourceId`.
 - Details: `?i=<imdbID>&plot=full`; the flat response is normalized by
-  `buildOmdbDetails()` into `MediaDetails` plus provider fields:
+  `buildOmdbDetails()` into `MediaDetails` plus provider keys:
   `released`, `rated`, `runtime` (minutes), `director`, `writer`, `actors`,
   `language`, `country`, `awards`, `production`, `website`, `boxOffice`,
-  `seasons`, `imdbRating`, `imdbVotes`, `metascore`, `ratings`.
+  `seasons`, `imdbRating`, `imdbVotes`, `metascore`, `ratings`. These are
+  provider keys; the frontmatter properties are defined by the field set and
+  documented in [FIELD_STANDARD.md](FIELD_STANDARD.md).
 - `N/A` values become `null` or `[]`; years are parsed from `"2008–2013"`.
+- OMDb has no wide backdrop, so the field set has no `banner`; the metadata
+  form uses `cover` for the header backdrop.
 - No list sync (OMDb has no user list).
 
-### 4.4 AniList write-back (`listWrite`)
+### 4.4 RAWG (`game`) and HowLongToBeat
+
+- REST at `https://api.rawg.io/api`, API key in settings (`apiKeys.rawg`).
+- Search: `/games?search=<query>&page_size=20`; results map the numeric RAWG
+  `id` → `sourceId`, with `background_image` as the cover.
+- Details: `/games/<id>`; `buildRawgDetails()` maps the flat response into
+  `MediaDetails` plus provider keys:
+  `id`, `slug`, `banner` (`background_image_additional`, falling back to the
+  cover), `released`, `platforms`, `developers`, `publishers`, `tags`, `stores`,
+  `website`, `esrb_rating`, `rating` (RAWG, 0–5), `ratings_count`, `metacritic`
+  (0–100), `metacritic_url`, `added`, `playtime` (average hours). Provider keys
+  stay stable; the note-facing names (`esrbRating`, `rawgRating`,
+  `playtimeHours`, …) are listed in [FIELD_STANDARD.md](FIELD_STANDARD.md).
+- Nested RAWG arrays (`[{ name }]`, `[{ platform: { name } }]`) are flattened to
+  plain string lists; the RAWG `slug` builds the `rawg.io/games/<slug>` source
+  URL while the numeric `id` stays the stable note identity.
+- **HowLongToBeat** is a best-effort enrichment, not a registered provider:
+  `rawg.fetchDetails()` calls `hltb.fetchHltbTimes(title)`, which queries the
+  token-gated site search, picks the closest title match and fills
+  `mainStoryTime`, `mainExtraTime`, `completionistTime` (hours) and
+  `howLongToBeatUrl`. Any failure returns `null` after a timeout and the note is
+  created without those fields; the switch is `settings.games.hltbEnabled`.
+- No list sync (RAWG has no tracked user list in scope); personal fields are
+  local only, like movies and series.
+
+### 4.5 AniList write-back (`listWrite`)
 
 - `anilistListWrite` implements `SaveMediaListEntry` with `status`, `score`,
   `progress`, `progressVolumes`, `repeat`, `notes`, `startedAt` and
@@ -206,7 +244,8 @@ interface ListWriteAdapter {
 
 ```ts
 interface FieldDefinition {
-  key: string;               // canonical id (usually the API key)
+  key: string;               // canonical provider key (stable, used by sync/GraphQL)
+  property?: string;         // default frontmatter name; falls back to `key`
   labelKey: string;          // i18n label
   category: string;          // category id in the media field set
   type: 'string' | 'number' | 'array' | 'date' | 'boolean' | 'object';
@@ -223,12 +262,20 @@ interface FieldDefinition {
 }
 ```
 
+`key` and `property` are separate on purpose. The key never changes when the
+note-facing name is standardized; sync, write-back and GraphQL keep using it.
+`property` is the default frontmatter name a **fresh** preset writes. Existing
+presets keep their saved property, and readers fall back to `key`, so notes
+created before a rename still resolve. Naming rules, the canonical property
+tables and the rename map live in [FIELD_STANDARD.md](FIELD_STANDARD.md).
+
 `initFields()` registers:
 
 | Media type | Categories | Fields |
 |---|---|---|
 | `anime` | identity, info, ratings, technical, personal | ~50 AniList fields |
 | `movie`, `series` | info, technical, ratings, personal | ~29 OMDb fields + local tracking |
+| `game` | identity, info, ratings, time, personal | RAWG fields + HLTB times + local tracking |
 
 Notes:
 
@@ -236,9 +283,10 @@ Notes:
   when building its query and fills them from other fields or the REST payload.
 - `always` fields are always included in a generated preset and therefore in
   every new note.
-- `widget`/`rating` drive the form editor. Movie and series add local personal
-  fields (`myStatus`, `score`, `progress`, `review`, `startedAt`, `completedAt`,
-  `repeat`); OMDb has no user list, so these are never written back.
+- `widget`/`rating` drive the form editor. Movie, series and game add local
+  personal fields (`myStatus`, `score`, `progress`, `review`, `startedAt`,
+  `completedAt`, `repeat`); OMDb and RAWG have no tracked user list, so these are
+  never written back.
 
 ---
 
@@ -257,6 +305,7 @@ interface PresetField {
   format?: FieldFormat;
   widget?: FieldWidget;   // form editor control; unset = auto
   rating?: RatingConfig;  // scale/step/style for the rating widget
+  inForm?: boolean;       // show in the metadata form (personal fields default on)
 }
 
 interface FieldFormat {
@@ -307,11 +356,20 @@ body        = preset.template || mediaType.templatePath
 note        = --- \n {frontmatter} \n --- \n {body}
 ```
 
-- `buildFrontmatter` writes fields in `order`, omits empty scalars and object
-  fields, and writes arrays as YAML block lists.
+- `buildFrontmatter` writes fields in `order`, omits empty scalars, expands the
+  aggregate `advancedScores` field into flat scalar keys
+  (`aS_story: 8`, because Obsidian properties cannot hold nested YAML maps and
+  the long prefix clutters the note header), and writes arrays as YAML block
+  lists. Multi-line strings are quoted with `\n` escapes so a description with
+  line breaks never corrupts the frontmatter.
+- AniList tags are normalized to Obsidian's tag rules (lowercase, spaces to
+  `-`, only letters/numbers/`_`/`-`/`/`) and stored as a list.
 - `renderPresetBody` replaces `{{property}}` with the formatted value, plus the
   `apiKey` as a secondary alias; arrays get `{{property}}` (comma joined) and
-  `{{property_list}}` (YAML list). Unknown placeholders are left as-is.
+  `{{property_list}}` (YAML list); advanced scores get `{{advancedScores.story}}`.
+  Unknown placeholders are left as-is.
+- The generated default body and the "create template file" template put a
+  `babylon-banner` block above the title whenever the preset has a banner.
 - If a media type has no preset, `ContentService` generates one from the field
   registry (and a readable default body) on first use.
 
@@ -352,9 +410,15 @@ Validation: preset name required and unique, `property`/`apiKey` non-empty,
   value type, and reads values by property, then apiKey, then case-insensitively.
 - Widgets: text, textarea, number, date, checkbox, comma list, select and
   rating. The rating widget has a configurable scale, a numeric input and
-  clickable stars.
+  clickable stars. An `advancedScores` field marked "Add to form" expands into
+  one numeric input per `aS_<sub>` property found in the note.
+- Layout: banner header with overlapping cover, title and subtitle; fields are
+  grouped into cards, textareas span the full row, and the only save action is
+  in the footer (Delete on the left, Cancel/Save on the right). `Mod+Enter`
+  saves. Every control shares one tokenized input style.
 - Only fields whose value changed are written back, surgically, so untouched
-  lists and quoting keep their original form.
+  lists and quoting keep their original form. Lists are written as YAML block
+  lists instead of a comma-joined string.
 - Saving calls `plugin.pushFormChanges(...)`; for AniList it enqueues an inverted
   write through the two-way sync queue.
 - The header shows the note's banner, cover, title and subtitle.
@@ -385,6 +449,14 @@ id from frontmatter (`sourceId`), falling back to the ` - <id>.md` filename.
 
 - Targets = active preset fields with `sync: true`, mapped to
   `{ apiKey: remoteKeyFor(apiKey), property, type, format }`.
+- Custom fields (no API counterpart) are added as
+  `{ apiKey: "custom:<property>", property, type, custom: true }` and resolved
+  through the notes bridge instead of the remote map.
+- The aggregate `advancedScores` field is expanded per remote sub-score into
+  `{ apiKey: "advancedScores.<sub>", property: "aS_<sub>", type: "number" }`,
+  reading and writing the flat frontmatter key. A legacy nested map, JSON string
+  or long `advancedScores_` prefix is migrated once (on sync and when the form
+  opens).
 - No preset → no targets (there is no field-map fallback anymore).
 - For each note in the media folder (matched by `sourceId`):
   - read frontmatter and the merge base from `SyncStore`;
@@ -412,6 +484,43 @@ both differ → conflict
 Numbers compare with a 0.01 tolerance, strings case-insensitively. The merge
 base is stored in the note's formatted value space, so the same scale is
 compared on both sides.
+
+### 8.3.1 Custom fields through AniList notes (`sync/notesBridge.ts`)
+
+AniList has no place for user-created fields, but the list entry `notes` is free
+text the user can edit on the site. Babylon reserves a small block there:
+
+```text
+<!-- babylon:custom-fields -->
+{
+  "mood": "cozy",
+  "weight": 4.5
+}
+<!-- /babylon:custom-fields -->
+```
+
+- A **custom field** is a preset field with `sync: true` that has no
+  `FieldDefinition` for the media type (and is not `sourceId`, `provider` or an
+  advanced score). Scalar types only: string, number, date, boolean. Arrays and
+  objects stay local.
+- The bridge is gated by the adapter capability `notesFields` (AniList today), so
+  other providers are untouched.
+- Pull: the block is parsed and its values are compared like normal fields;
+  pulled values are written to frontmatter. The user's text outside the block is
+  never part of the comparison.
+- Push: the remote custom-field map is updated with the selected changes and the
+  block is re-encoded into the notes; every value already in the block is kept,
+  so pushing one field does not erase the others. The pulled `notes` value
+  excludes the block.
+- First sync: when there is no merge base, a local value is pushed instead of
+  being wiped by an empty remote; two different non-empty values become a
+  conflict. After that the normal three-way merge applies.
+- The form editor fetches the current entry notes before merging, so editing a
+  custom field preserves the user's AniList text.
+- A malformed block is left alone: JSON is tried first, then a tolerant
+  `key: value` parser for hand edits.
+- The first time a custom field syncs, a one-time notice explains where the data
+  lives and which field types are supported.
 
 ### 8.4 SyncStore (base + queue)
 
@@ -443,6 +552,9 @@ compared on both sides.
   top-level keys, appends new ones, keeps comments, arrays, quoting and the body
   intact, sets `lastSyncAt`, and records the new base.
 - `applyPushes` enqueues the selected local values and flushes the queue.
+- When the provider has `notesFields`, pushes merge custom values into the
+  managed notes block and enqueue `notes`, so the write reaches AniList in one
+  `SaveMediaListEntry` mutation.
 - The review modal shows three sections: apply to notes, write to AniList, and
   conflicts. A conflict is resolved per field (`Keep note` → push,
   `Take AniList` → pull).
@@ -452,7 +564,9 @@ compared on both sides.
 ## 8.6 Banner and cover
 
 - `rendering/images.ts` resolves an image URL from frontmatter
-  (`bannerImage`/`banner`, `cover`/`poster`, or an explicit property).
+  (`banner` first, then the legacy `bannerImage`; `cover`/`poster`, or an
+  explicit property). The standard names are `banner` and `cover`, see
+  [FIELD_STANDARD.md](FIELD_STANDARD.md).
 - The `babylon-banner` and `babylon-cover` code blocks render the image in
   reading mode; the form header uses the same resolver.
 - Everything is CSS-token driven and adapts to light/dark themes.
@@ -466,9 +580,11 @@ interface BabylonSettings {
   language: 'en' | 'ru';
   dateFormat: string;
   templateFolder: string;
+  openFormOnCreate: boolean;
   apiKeys: { omdb; rawg; googlebooks; steam };
   anilistAuth: { personalizationEnabled; accessToken };
   sync: { enabled; syncOnStartup };
+  games: { hltbEnabled: boolean };
   noteIgnoreOverrides: Record<string, string[]>;
   media: Partial<Record<MediaType, MediaTypeSettings>>;
 }
@@ -489,14 +605,16 @@ interface MediaTypeSettings {
   and inner form state survive.
 - Movies & Series share one tab with two sub-groups, each with its own provider,
   output folder, template and presets.
-- Games, Books and Manga are muted, non-clickable tabs with a "coming soon"
-  tooltip; their panels stay unreachable.
+- Games has its own tab: the enabled switch, the RAWG provider, output folder and
+  presets, plus a HowLongToBeat enrichment switch.
+- Books and Manga are muted, non-clickable tabs with a "coming soon" tooltip;
+  their panels stay unreachable.
 - Inside a panel, groups are collapsible; toggles in headers drive the open state.
 - Folder and template fields use Obsidian's native folder/file suggestions
   (`AbstractInputSuggest`); secrets (the OMDb key and the AniList token) are
   password-masked with an eye reveal button (`settings/ui/SecretInput.ts`).
-- Each media type has an "Output" group holding its folder and body template;
-  provider and presets are separate groups above/below it.
+- Each media type has an "Output" group holding its folder; the body template
+  lives on the preset. Provider and presets are separate groups above/below it.
 - Group headers carry a Lucide icon and follow one layout: icon + title, a muted
   description, and the primary control on the right (toggle/dropdown/button).
 - Foldable groups render a chevron that rotates when open; provider, output and
@@ -570,7 +688,7 @@ stages but those numbers are not versions.
 
 ## 14. Out of scope for 1.1
 
-- Additional providers (RAWG, Steam, Google Books, OpenLibrary, HLTB).
+- Additional providers (Steam, Google Books, OpenLibrary).
 - Steam library import and playtime sync.
 - Library view widgets and statistics.
 - Write-back for providers other than AniList.

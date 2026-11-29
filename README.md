@@ -1,6 +1,6 @@
 # Babylon
 
-**Babylon** is an Obsidian plugin that builds a media library inside your vault. It searches AniList, creates notes from visual presets, and keeps your progress in two-way sync with AniList.
+**Babylon** is an Obsidian plugin that builds a media library inside your vault. It searches AniList, OMDb and RAWG, creates notes from visual presets, and keeps your AniList progress in two-way sync.
 
 ## Features
 
@@ -8,6 +8,7 @@
 
 - **AniList provider** — search anime, fetch full details, and add notes from a preset.
 - **OMDb provider** — search and add movies and series (API key required).
+- **RAWG provider** — search games, fetch full details (cover, banner, platforms, developers, Metacritic) and fill HowLongToBeat completion times (API key required).
 - **Preset system** — a visual note builder: define which fields a note has, their names, order, formatting, and sync behavior without editing templates by hand.
 - **Form editor** — a themed metadata window with a cover and banner header, widgets per field type and rating stars; opens after adding content and from **Babylon: Edit metadata**.
 - **Two-way sync** — pull AniList progress into frontmatter and write local edits back to AniList with a three-way merge, a pending write queue and a review modal for pulls, pushes and conflicts.
@@ -20,19 +21,19 @@
 
 ### Planned
 
-- More providers (RAWG, Steam, Google Books, OpenLibrary).
+- More providers (Steam, Google Books, OpenLibrary).
 - Library view with a virtual grid, filtering, and stats.
 - Steam library import and playtime sync.
 
 ## Status
 
-Version 1.1: anime via AniList and movies/series via OMDb work end to end (search, note creation from presets, form editing, two-way sync for AniList). Games, books and manga are registered media types without providers yet.
+Version 1.1: anime via AniList, movies/series via OMDb and games via RAWG work end to end (search, note creation from presets, form editing, two-way sync for AniList). Books and manga are registered media types without providers yet.
 
 ## Install
 
 Copy `main.js`, `manifest.json`, and `styles.css` to `VaultFolder/.obsidian/plugins/babylon/` and enable the plugin in **Settings → Community plugins**.
 
-For AniList setup see the [Getting Started](https://github.com/flassuu/obsidian-babylon-plugin/wiki/Getting-Started) wiki page. For OMDb, create a free key at [omdbapi.com](https://www.omdbapi.com/apikey.aspx) and paste it in **Settings → Babylon → API keys**.
+For AniList setup see the [Getting Started](https://github.com/flassuu/obsidian-babylon-plugin/wiki/Getting-Started) wiki page. For OMDb, create a free key at [omdbapi.com](https://www.omdbapi.com/apikey.aspx). For RAWG, create a free key at [rawg.io/apidocs](https://rawg.io/apidocs). Paste either key in **Settings → Babylon → API keys**.
 
 ## Usage
 
@@ -64,7 +65,7 @@ obsidian-babylon-plugin/
 │   ├── settings/                # Settings tab, sections, UI helpers
 │   ├── fields/                  # Field registry and definitions
 │   ├── presets/                 # Preset model, storage, rendering, editor
-│   ├── providers/               # AniList (read + write) and OMDb adapters
+│   ├── providers/               # AniList (read + write), OMDb and RAWG adapters
 │   ├── rendering/               # Banner / cover code blocks
 │   ├── services/                # Note creation
 │   ├── sync/                    # Two-way engine, merge, store, review modal
@@ -78,7 +79,7 @@ obsidian-babylon-plugin/
     ├── SPECIFICATION.md         # Technical specification
     ├── TEMPLATE.md              # Template placeholder reference
     ├── BUGLOG.md                # Known bugs and fixes
-    └── api/anilist.md           # AniList GraphQL API reference
+    └── api/                     # AniList, RAWG and HowLongToBeat references
 ```
 
 ## Documentation
@@ -88,8 +89,11 @@ obsidian-babylon-plugin/
 - [Changelog](https://github.com/flassuu/obsidian-babylon-plugin/wiki/Changelog) — release history
 - [Roadmap](docs/ROADMAP.md)
 - [Specification](docs/SPECIFICATION.md)
+- [Field standard](docs/FIELD_STANDARD.md)
 - [Templates](docs/TEMPLATE.md)
 - [AniList API reference](docs/api/anilist.md)
+- [RAWG API reference](docs/api/rawg.md)
+- [HowLongToBeat reference](docs/api/hltb.md)
 - [Development conventions](AGENTS.md)
 
 ## Support

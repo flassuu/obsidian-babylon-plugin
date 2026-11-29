@@ -5,6 +5,7 @@
 > **Goal:** build a media library inside the vault — search a provider, create a
 > note from a visual preset, keep selected fields in sync (one way).
 > **Current target:** v1.1 — form editor, tabbed settings and two-way sync for AniList.
+> **Next:** v1.2 — games via RAWG and HowLongToBeat.
 
 ---
 
@@ -23,6 +24,9 @@
 | Two-way sync with AniList (write-back) | ✅ |
 | Banner / cover code blocks | ✅ |
 | Movie/series personal tracking fields | ✅ |
+| Games via RAWG: search, details, cover/banner, metadata | ✅ |
+| HowLongToBeat completion times (best-effort) | ✅ |
+| Game personal tracking fields (local) | ✅ |
 | Runtime pass in Obsidian (AniList + OMDb) | ⏳ pending |
 | Community plugin release (version 1.0.0, screenshots, release action) | ⏳ pending |
 
@@ -101,7 +105,7 @@ docs in the same change.
 
 ### B — Banner / cover
 - `babylon-banner` / `babylon-cover` code blocks resolve an image URL from
-  frontmatter (`bannerImage`, `cover`, or an explicit property).
+  frontmatter (`banner`, legacy `bannerImage`, `cover`, or an explicit property).
 - The same resolver feeds the form header.
 
 ### C — Form editor
@@ -122,12 +126,36 @@ docs in the same change.
 
 ---
 
+## Phase 3 — Games (RAWG + HowLongToBeat)
+
+### A — Game fields and provider
+- `game` field set spanning identity, info, ratings, time and personal groups;
+  cover and banner come from RAWG, completion times from HLTB.
+- `RawgProvider`: search and details, `buildRawgDetails()` flattening nested
+  RAWG arrays; the numeric RAWG `id` is the stable `sourceId`, the `slug` builds
+  the source URL.
+- RAWG API key in settings; the provider registers for the `game` type.
+
+### B — HowLongToBeat enrichment
+- Best-effort `fetchHltbTimes()` with a short timeout; any failure returns no
+  data and never blocks note creation.
+- `games.hltbEnabled` switch in the Games tab.
+
+### C — Games settings and local tracking
+- Games tab: enable switch, provider, output folder, presets and the HLTB
+  switch.
+- Local tracking: backlog / wishlist / playing / completed / paused / dropped /
+  replaying, score, progress, review, dates, replay count and played-on
+  platform. RAWG has no tracked user list, so nothing is written back.
+
+---
+
 ## Post-1.0 backlog
 
 Ordered by expected value; not a commitment.
 
 1. **More providers**
-   - RAWG (games), Steam store (games, no key).
+   - Steam store (games, no key).
    - Google Books / OpenLibrary, and a combined book aggregator.
    - Register fields per media type; the core already supports it.
 2. **Steam sync** — owned games, playtime, wishlist; review modal for imports.

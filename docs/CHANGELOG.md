@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- **Field naming standard** (`docs/FIELD_STANDARD.md`): one contract for frontmatter properties across anime, movies, series and games, with rename map, compatibility rules and a checklist for new fields. Enforced by `tests/field-standard.test.ts`.
 - **Tabbed settings page**: General stays above, followed by a single-row tab bar for Anime, Movies & Series, Games, Books and Manga. Unavailable tabs are muted, non-clickable and show a "coming soon" tooltip. Panels are built once and switched with a class, so scroll and focus survive.
 - **Movie/Series tab**: one tab hosting both types, each with its own provider, output folder and presets.
 - **Manga media type**: registered as a "coming soon" placeholder tab (no provider yet).
@@ -26,22 +27,52 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Banner / cover rendering**: `babylon-banner` and `babylon-cover` code blocks read an image URL from a frontmatter property; the same resolver feeds the form header.
 - **Movie/series personal fields**: watch status, my score, progress, review, start/finish dates and rewatch count, for local tracking.
 - **Unified native inputs**: folder fields use Obsidian's folder suggestions, template fields use file suggestions, and API keys / OAuth tokens are masked with an eye reveal button (`settings/ui/SecretInput.ts`).
-- Reworked Anime and Movies & Series settings: a short intro, one card per concern with a Lucide icon in its header, provider first, then an "Output" group (folder + template) and presets; API keys are masked in General.
+- Reworked Anime and Movies & Series settings: a short intro, one card per concern with a Lucide icon in its header, provider first, then an "Output" group (folder only; the body template lives on the preset) and presets; API keys are masked in General.
 - Foldable setting cards show a chevron that rotates when opened; the provider is a card like every other group; global API keys moved to the very bottom of the settings page.
 - One fold logic across settings: media-type headers (Anime, Movie, Series) and the Personalization/Sync cards show a right-aligned chevron and can be expanded only while enabled; disabled cards hide the chevron and stay closed. Presets and Output are always foldable. A single-control row (Provider) does not fold; every chevron sits in the control area on the title line.
 - The active settings tab is outlined with the accent colour and its icon is accented, so the current tab is obvious.
 - New test suites: three-way merge, push-value mapping, sync store, form schema, image resolution and formatter inversion.
+- **Per-field "Add to form" flag** in the preset editor: the metadata form only shows fields marked for the form, personal tracking fields on by default.
+- **General setting** "Open form on creation" controls whether the metadata editor opens right after adding content.
+- AniList list import now carries status, score, progress, rewatch count, dates and notes, and the "search vs my list" prompt appears whenever anime is picked with personalization enabled.
+- **Games via RAWG**: new `game` media type with search and details from the RAWG API (`apiKeys.rawg`), a five-group field set (identity, info, ratings, time, personal), cover and banner from RAWG artwork, and a full Games settings tab.
+- **Custom fields through AniList notes**: a user-created field with sync enabled is stored in a managed `babylon:custom-fields` block inside the list entry notes, so it survives on AniList, can be edited there, and syncs both ways without a provider API field. A one-time notice explains the block the first time such a field syncs.
+- **HowLongToBeat completion times**: best-effort main story / main + extra / completionist hours and a source link, fetched on note creation behind a short timeout; failures never block the note. Toggle in the Games tab.
+- **Game local tracking**: backlog / wishlist / playing / completed / paused / dropped / replaying, score, progress, review, dates, replay count and played-on platform.
+- New test suites for RAWG mapping, the game preset and HLTB matching.
 
 ### Changed
 
+- **Standardized default property names**: new presets write `banner` instead of `bannerImage`, camelCase names instead of `snake_case` (`esrbRating`, `ratingsCount`, `metacriticUrl`, `titleEn`, …), plural list names (`directors`, `languages`, `countries`), shared personal names (`review` instead of anime `notes`), `runtimeMinutes` / `playtimeHours` and other unit-bearing time names, `rawgRating` / `metacritic` for provider scores, and `studios` instead of the duplicate `production`. Provider/API keys did not change, so sync, write-back and existing notes keep working; existing `preset.json` files are left untouched.
 - Preset personal-field gating applies only to anime; movie/series tracking fields are local and always available.
 - Sync no longer blindly pulls: a field changed only in the note is queued for write-back instead of being overwritten.
 - The settings page replaces the old collapsible media groups with tabs.
+- Media-type cards share one enable description, and the Anime, Movies & Series and Games tab intros follow the same sentence pattern.
+- Every media tab now uses the same card order: provider, presets, output last (Games keeps its extra HowLongToBeat card after the media card).
+- A newly created note opens immediately in a new tab of the active main window, for every media type (previously only anime, and it could reuse the current tab).
+- Redesigned metadata form: banner header with an overlapping cover, grouped cards, one input style, full-width textareas, a single save action in the footer and `Mod+Enter` to save.
+- AniList search falls back to a cached popularity catalog when the API finds nothing for a partial word, so `fri` suggests Frieren.
+- The "create template file" button names files by media type and preset (`template-anime-main.md`) and puts a `babylon-banner` block at the top.
+- Core fields (title, cover, banner, genres, …) can no longer be unchecked in the preset field picker.
 
 ### Fixed
 
 - Empty numeric frontmatter no longer coerces to `0` during sync comparison.
+- The metadata form's select widget now preselects values case-insensitively, so a capitalized status ("Backlog") still matches its canonical option.
 - An appearing scrollbar no longer narrows and shifts the settings page: the scroll container reserves a stable scrollbar gutter.
+- Personal tracking data was not fetched when the preset changed without a plugin reload; the requested fields are now refreshed before every detail fetch.
+- The list import wrote the watch status under the wrong key and dropped dates/rewatch; both are fixed.
+- API key descriptions now put the "get a key" hint on its own line, with the provider site as a real link that opens in a new tab.
+- The Games card kept its chevron and could be expanded after games were turned off; it now folds and hides the chevron like the other media cards.
+- AniList sync failed on every run because `MediaListCollection` was queried without a user id; the adapter now resolves the viewer once and caches it.
+- Anime search returned nothing for partial words such as `fri`; a local fallback now matches title prefixes, word prefixes and substrings.
+- Custom AniList advanced scores selected as one preset field were silently skipped; they are now written as flat `aS_<sub>` scalar keys, shown as editable fields in the metadata form, and written back into the ordered AniList array.
+- Advanced scores stored by a preset with a non-object field type (the common "array" pick) were serialized as JSON; the aggregate is now always expanded, into Obsidian-compatible flat keys, and existing notes are migrated on the next sync.
+- AniList tags were written as one comma-joined string; they are now normalized and written as an Obsidian-valid list.
+- A description containing line breaks corrupted the frontmatter; newlines are now escaped inside the quoted scalar.
+- Notes created without a template file had no banner block, and hover tooltips appeared on entries in "Add from my list".
+- Editing a list field in the form collapsed it into a comma string; lists are now written back as YAML block lists.
+- The metadata form now reads cover and banner straight from the note file (before the metadata cache updates); if the file has no artwork it fetches the cover/banner from the provider by `sourceId`, and the banner falls back to the cover.
 
 ## [1.0.0] - 2026-11-29
 
