@@ -436,8 +436,6 @@ const ru: TranslationTable = {
 	'settings-anilist-personalization': 'Включить персонализацию',
 	'settings-anilist-personalization-desc': 'Подключите аккаунт AniList для синхронизации прогресса и получения персонализированных данных.',
 	'settings-personalization-off': 'Включите персонализацию, чтобы настроить подключение к AniList и синхронизацию.',
-	'settings-anilist-client-id': 'Client ID',
-	'settings-anilist-client-id-desc': 'ID приложения AniList (из https://anilist.co/settings/developer).',
 	'settings-anilist-token': 'Токен AniList',
 	'settings-anilist-token-desc': 'Персональный токен доступа к аккаунту AniList. Нужен для персонализации и синхронизации.',
 	'settings-anilist-token-placeholder': 'Вставьте токен сюда...',
@@ -689,6 +687,9 @@ const ru: TranslationTable = {
 };
 
 const tables: Record<SupportedLocale, TranslationTable> = { en, ru };
+
+// exposed for tests and tooling (key coverage, missing translations)
+export const translations = tables;
 
 let currentLocale: SupportedLocale = 'en';
 
