@@ -80,7 +80,7 @@ describe('movie preset', () => {
 		expect(fm).toContain('title: Inception');
 		expect(fm).toContain('year: 2010');
 		expect(fm).toContain('genres:\n  - "Action"\n  - "Sci-Fi"');
-		expect(fm).toContain('runtime: 148');
+		expect(fm).toContain('runtimeMinutes: 148');
 		expect(fm).toContain('imdbRating: 8.8');
 		expect(fm).toContain('sourceId: tt1375666');
 		expect(fm).toContain('provider: omdb');

@@ -36,7 +36,12 @@ export function resolveFormat(def: FieldDefinition): ObsidianFormat {
 }
 
 export interface FieldDefinition {
+	// provider/canonical API key. Stable: sync, write-back and GraphQL lookups
+	// use it, so it never changes when a property is renamed.
 	key: string;
+	// default frontmatter property name. When omitted it falls back to `key`.
+	// This is the name a fresh preset writes; existing presets keep their own.
+	property?: string;
 	labelKey: string;
 	category: string;
 	type: 'string' | 'number' | 'array' | 'date' | 'boolean' | 'object';
@@ -57,4 +62,9 @@ export interface MediaFieldSet {
 	mediaType: MediaType;
 	categories: FieldCategory[];
 	fields: FieldDefinition[];
+}
+
+// frontmatter property a fresh preset should use for this field
+export function defaultProperty(def: FieldDefinition): string {
+	return def.property ?? def.key;
 }

@@ -42,6 +42,9 @@ docs/            specification, roadmap, changelog, API notes
 - All code, comments and identifiers in English. UI strings go through `i18n.ts`.
 - A new provider implements the existing provider interface and registers itself;
   it does not special-case the UI.
+- Every field has a stable API `key` and, when the note-facing name differs, a
+  `property`; follow `docs/FIELD_STANDARD.md`. New properties are lowerCamelCase,
+  shared across media types, and documented there before they ship.
 - Sync never rewrites a note wholesale: frontmatter updates preserve quoting,
   arrays and comments.
 - No new dependency without asking.
@@ -69,9 +72,10 @@ work; it is the design contract, not a suggestion.
 ## Docs
 
 `docs/` is the only place for explanations: `SPECIFICATION.md`, `ROADMAP.md`,
-`CHANGELOG.md`, `api/anilist.md`, `TEMPLATE.md`, `BUGLOG.md`. When behaviour
-changes, update the file that owns it in the same commit. The old
-`.opencode/AGENTS.md` is archived under `docs/archive/` and is not an instruction.
+`CHANGELOG.md`, `FIELD_STANDARD.md`, `api/anilist.md`, `TEMPLATE.md`,
+`BUGLOG.md`. When behaviour changes, update the file that owns it in the same
+commit. The old `.opencode/AGENTS.md` is archived under `docs/archive/` and is
+not an instruction.
 
 ## Vault context
 

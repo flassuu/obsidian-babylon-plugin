@@ -61,6 +61,7 @@ export const videoFields: FieldDefinition[] = [
 	},
 	{
 		key: 'released',
+		property: 'releaseDate',
 		labelKey: 'field-released',
 		category: 'info',
 		type: 'date',
@@ -77,6 +78,7 @@ export const videoFields: FieldDefinition[] = [
 	},
 	{
 		key: 'director',
+		property: 'directors',
 		labelKey: 'field-director',
 		category: 'info',
 		type: 'array',
@@ -86,6 +88,7 @@ export const videoFields: FieldDefinition[] = [
 	},
 	{
 		key: 'writer',
+		property: 'writers',
 		labelKey: 'field-writer',
 		category: 'info',
 		type: 'array',
@@ -104,6 +107,7 @@ export const videoFields: FieldDefinition[] = [
 	},
 	{
 		key: 'language',
+		property: 'languages',
 		labelKey: 'field-language',
 		category: 'info',
 		type: 'array',
@@ -113,6 +117,7 @@ export const videoFields: FieldDefinition[] = [
 	},
 	{
 		key: 'country',
+		property: 'countries',
 		labelKey: 'field-country',
 		category: 'info',
 		type: 'array',
@@ -129,10 +134,11 @@ export const videoFields: FieldDefinition[] = [
 		graphql: '',
 	},
 	{
-		key: 'production',
-		labelKey: 'field-production',
+		key: 'studios',
+		labelKey: 'field-studios',
 		category: 'technical',
-		type: 'string',
+		type: 'array',
+		format: 'list',
 		personal: false,
 		graphql: '',
 	},
@@ -156,6 +162,7 @@ export const videoFields: FieldDefinition[] = [
 	// ── Technical ─────────────────────────────────────────
 	{
 		key: 'runtime',
+		property: 'runtimeMinutes',
 		labelKey: 'field-duration',
 		category: 'technical',
 		type: 'number',
@@ -194,6 +201,7 @@ export const videoFields: FieldDefinition[] = [
 	},
 	{
 		key: 'metascore',
+		property: 'metacritic',
 		labelKey: 'field-metascore',
 		category: 'ratings',
 		type: 'number',
@@ -202,6 +210,7 @@ export const videoFields: FieldDefinition[] = [
 	},
 	{
 		key: 'ratings',
+		property: 'ratingSources',
 		labelKey: 'field-ratings',
 		category: 'ratings',
 		type: 'array',

@@ -24,6 +24,7 @@ export const animeFields: FieldDefinition[] = [
 	},
 	{
 		key: 'idMal',
+		property: 'malId',
 		labelKey: 'field-id-mal',
 		category: 'identity',
 		type: 'number',
@@ -51,6 +52,7 @@ export const animeFields: FieldDefinition[] = [
 	},
 	{
 		key: 'title_en',
+		property: 'titleEn',
 		labelKey: 'field-title-en',
 		category: 'identity',
 		type: 'string',
@@ -60,6 +62,7 @@ export const animeFields: FieldDefinition[] = [
 	},
 	{
 		key: 'title_jp',
+		property: 'titleJp',
 		labelKey: 'field-title-jp',
 		category: 'identity',
 		type: 'string',
@@ -69,6 +72,7 @@ export const animeFields: FieldDefinition[] = [
 	},
 	{
 		key: 'title_ro',
+		property: 'titleRo',
 		labelKey: 'field-title-ro',
 		category: 'identity',
 		type: 'string',
@@ -78,6 +82,7 @@ export const animeFields: FieldDefinition[] = [
 	},
 	{
 		key: 'title_ru',
+		property: 'titleRu',
 		labelKey: 'field-title-ru',
 		category: 'identity',
 		type: 'string',
@@ -116,6 +121,7 @@ export const animeFields: FieldDefinition[] = [
 	},
 	{
 		key: 'seasonInt',
+		property: 'seasonNumber',
 		labelKey: 'field-season-int',
 		category: 'info',
 		type: 'number',
@@ -171,12 +177,13 @@ export const animeFields: FieldDefinition[] = [
 	},
 	{
 		key: 'bannerImage',
+		property: 'banner',
 		labelKey: 'field-banner',
 		category: 'info',
 		type: 'string',
 		personal: false,
 		graphql: 'bannerImage',
-		always: false,
+		always: true,
 	},
 	{
 		key: 'genres',
@@ -200,6 +207,7 @@ export const animeFields: FieldDefinition[] = [
 	},
 	{
 		key: 'countryOfOrigin',
+		property: 'country',
 		labelKey: 'field-country',
 		category: 'info',
 		type: 'string',
@@ -287,6 +295,7 @@ export const animeFields: FieldDefinition[] = [
 	},
 	{
 		key: 'duration',
+		property: 'runtimeMinutes',
 		labelKey: 'field-duration',
 		category: 'technical',
 		type: 'number',
@@ -314,6 +323,7 @@ export const animeFields: FieldDefinition[] = [
 	},
 	{
 		key: 'source',
+		property: 'sourceMaterial',
 		labelKey: 'field-source-material',
 		category: 'technical',
 		type: 'string',
@@ -542,6 +552,7 @@ export const animeFields: FieldDefinition[] = [
 	},
 	{
 		key: 'notes',
+		property: 'review',
 		labelKey: 'field-notes',
 		category: 'personal',
 		type: 'string',

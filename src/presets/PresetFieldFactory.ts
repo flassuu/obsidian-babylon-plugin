@@ -1,5 +1,6 @@
 import type { MediaType } from '../types';
 import { getFields } from '../fields/FieldRegistry';
+import { defaultProperty } from '../fields/types';
 import type { FieldDefinition } from '../fields/types';
 import type { FieldFormat, MediaPreset, PresetField, PresetFieldType } from './types';
 import { makeFieldId } from './types';
@@ -28,13 +29,14 @@ export function buildDefaultPreset(mediaType: MediaType, name = 'Main'): MediaPr
 		result.push({
 			id: makeFieldId(),
 			apiKey: def.key,
-			property: def.key,
+			property: defaultProperty(def),
 			type: def.type,
 			order: result.length,
 			sync: !!def.personal,
 			format: defaultFormatFor(def),
 			widget: def.widget,
 			rating: def.rating,
+			inForm: !!def.personal,
 		});
 	}
 
@@ -46,6 +48,7 @@ export function buildDefaultPreset(mediaType: MediaType, name = 'Main'): MediaPr
 			type,
 			order: result.length,
 			sync: false,
+			inForm: false,
 		});
 	}
 
@@ -76,24 +79,36 @@ export function buildPresetFromSelection(
 		format?: FieldFormat,
 		widget?: PresetField['widget'],
 		rating?: PresetField['rating'],
+		inForm = false,
+		property = apiKey,
 	): void => {
 		if (fields.some((f) => f.apiKey === apiKey)) return;
 		fields.push({
 			id: makeFieldId(),
 			apiKey,
-			property: apiKey,
+			property,
 			type,
 			order: fields.length,
 			sync,
 			format,
 			widget,
 			rating,
+			inForm,
 		});
 	};
 
 	for (const def of defs) {
 		if (!def.always && !selected.has(def.key)) continue;
-		add(def.key, def.type, !!def.personal, defaultFormatFor(def), def.widget, def.rating);
+		add(
+			def.key,
+			def.type,
+			!!def.personal,
+			defaultFormatFor(def),
+			def.widget,
+			def.rating,
+			!!def.personal,
+			defaultProperty(def),
+		);
 	}
 
 	for (const key of keys) {

@@ -50,20 +50,22 @@ genres:
 
 ## Example: movie preset
 
-Preset properties: `title`, `year`, `runtime`, `imdbRating`, `director`,
+Preset properties: `title`, `year`, `runtimeMinutes`, `imdbRating`, `directors`,
 `actors`, `siteUrl`.
 
 ```markdown
 # {{title}} ({{year}})
 
-**Runtime:** {{runtime}} min | **IMDb:** {{imdbRating}}/10
-**Director:** {{director}}
+**Runtime:** {{runtimeMinutes}} min | **IMDb:** {{imdbRating}}/10
+**Directors:** {{directors}}
 
 [View on IMDb]({{siteUrl}})
 ```
 
 ## Rules
 
+- Property names follow the shared [Field Standard](FIELD_STANDARD.md); a fresh
+  preset uses those names, an existing preset keeps its own.
 - Formatting from the preset (case, value map, date, number scale) is applied
   before substitution, so `{{rating}}` already looks the way the preset defines.
 - Arrays: use `{{property}}` for a comma-joined string and `{{property_list}}`
